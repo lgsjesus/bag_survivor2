@@ -1,0 +1,25 @@
+{
+	"expo": {
+		"name": "Bag Survivor 2",
+		"slug": "bag-survivor2",
+		"version": "1.0.0",
+		"orientation": "portrait",
+		"userInterfaceStyle": "automatic",
+		"splash": {
+			"resizeMode": "contain",
+			"backgroundColor": "#ffffff"
+		},
+		"assetBundlePatterns": [
+			"**/*"
+		],
+		"ios": {
+			"supportsTablet": true
+		},
+		"android": {
+			"package": "com.bagsurvivor2.app"
+		},
+		"plugins": [
+			"expo-sqlite"
+		]
+	}
+}

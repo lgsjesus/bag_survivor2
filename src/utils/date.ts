@@ -1,0 +1,26 @@
+export function toISODate (date: Date) {
+	return date.toISOString().slice(0, 10)
+}
+
+export function formatDate (dateString: string | null) {
+	if (!dateString) {
+		return 'Sem validade'
+	}
+
+	const date = new Date(dateString)
+	if (Number.isNaN(date.getTime())) {
+		return 'Data inválida'
+	}
+
+	return new Intl.DateTimeFormat('pt-BR').format(date)
+}
+
+export function isTodayOrFuture (dateString: string) {
+	const today = new Date()
+	today.setHours(0, 0, 0, 0)
+
+	const date = new Date(dateString)
+	date.setHours(0, 0, 0, 0)
+
+	return date.getTime() >= today.getTime()
+}
