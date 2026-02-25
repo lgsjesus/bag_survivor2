@@ -59,21 +59,21 @@ export function ItemCard ({ item, onEdit, onDelete }: ItemCardProps) {
 
 const styles = StyleSheet.create({
 	card: {
-		backgroundColor: '#fff',
-		padding: 12,
-		borderRadius: 10,
+		backgroundColor: '#f8f8f4',
+		padding: 14,
+		borderRadius: 12,
 		borderWidth: 1,
-		borderColor: '#e2e8f0',
-		marginBottom: 10,
+		borderColor: '#e5e7eb',
+		marginBottom: 12,
 	},
 	name: {
 		fontSize: 16,
-		fontWeight: '700',
-		color: '#111827',
+		fontWeight: '800',
+		color: '#1f2937',
 	},
 	meta: {
 		fontSize: 13,
-		color: '#475569',
+		color: '#4b5563',
 		marginTop: 4,
 	},
 	badge: {
@@ -82,17 +82,18 @@ const styles = StyleSheet.create({
 		backgroundColor: '#dcfce7',
 		color: '#166534',
 		paddingVertical: 4,
-		paddingHorizontal: 8,
-		borderRadius: 10,
-		fontWeight: '600',
+		paddingHorizontal: 10,
+		borderRadius: 999,
+		fontWeight: '700',
+		fontSize: 12,
 	},
 	badgeSoon: {
-		backgroundColor: '#fef3c7',
-		color: '#92400e',
+		backgroundColor: '#ffedd5',
+		color: '#c2410c',
 	},
 	badgeExpired: {
 		backgroundColor: '#fee2e2',
-		color: '#991b1b',
+		color: '#b91c1c',
 	},
 	actions: {
 		marginTop: 10,
@@ -101,22 +102,22 @@ const styles = StyleSheet.create({
 	},
 	editButton: {
 		paddingVertical: 8,
-		paddingHorizontal: 12,
-		borderRadius: 8,
-		backgroundColor: '#dbeafe',
+		paddingHorizontal: 14,
+		borderRadius: 999,
+		backgroundColor: '#d1fae5',
 	},
 	editText: {
 		fontWeight: '700',
-		color: '#1d4ed8',
+		color: '#065f46',
 	},
 	deleteButton: {
 		paddingVertical: 8,
-		paddingHorizontal: 12,
-		borderRadius: 8,
+		paddingHorizontal: 14,
+		borderRadius: 999,
 		backgroundColor: '#fee2e2',
 	},
 	deleteText: {
 		fontWeight: '700',
-		color: '#991b1b',
+		color: '#b91c1c',
 	},
 })

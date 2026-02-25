@@ -24,3 +24,13 @@ export function isTodayOrFuture (dateString: string) {
 
 	return date.getTime() >= today.getTime()
 }
+
+export function isTodayOrPast (dateString: string) {
+	const today = new Date()
+	today.setHours(0, 0, 0, 0)
+
+	const date = new Date(dateString)
+	date.setHours(0, 0, 0, 0)
+
+	return date.getTime() <= today.getTime()
+}

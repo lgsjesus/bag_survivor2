@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
+import DateTimePicker, {
+	DateTimePickerEvent,
+} from '@react-native-community/datetimepicker'
 import {
 	Modal,
+	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Switch,
 	Text,
+	Switch,
 	TextInput,
 	View,
+	StatusBar,
 } from 'react-native'
 
 import { categoryLabels } from '../constants/categories'
+import { toISODate } from '../utils/date'
 import {
 	ITEM_CATEGORIES,
 	Item,
@@ -50,8 +56,14 @@ export function ItemFormModal ({
 	const [quantityText, setQuantityText] = useState('1')
 	const [hasExpiration, setHasExpiration] = useState(true)
 	const [expirationDate, setExpirationDate] = useState('')
+	const [showDatePicker, setShowDatePicker] = useState(false)
 	const [error, setError] = useState('')
 	const [isSaving, setIsSaving] = useState(false)
+	const minDate = useMemo(() => {
+		const now = new Date()
+		now.setHours(0, 0, 0, 0)
+		return now
+	}, [visible])
 
 	useEffect(() => {
 		if (!visible) {
@@ -64,6 +76,7 @@ export function ItemFormModal ({
 			setQuantityText(String(editingItem.quantity))
 			setHasExpiration(editingItem.hasExpiration)
 			setExpirationDate(editingItem.expirationDate ?? '')
+			setShowDatePicker(false)
 			setError('')
 			return
 		}
@@ -72,7 +85,8 @@ export function ItemFormModal ({
 		setCategory('suprimentos')
 		setQuantityText('1')
 		setHasExpiration(true)
-		setExpirationDate('')
+		setExpirationDate(toISODate(new Date()))
+		setShowDatePicker(false)
 		setError('')
 	}, [visible, editingItem])
 
@@ -84,6 +98,23 @@ export function ItemFormModal ({
 		setName(selectedSuggestion.name)
 		setCategory(selectedSuggestion.category)
 	}, [selectedSuggestion, visible, editingItem])
+
+	useEffect(() => {
+		if (hasExpiration && !expirationDate) {
+			setExpirationDate(toISODate(new Date()))
+		}
+
+		if (hasExpiration && expirationDate) {
+			const parsedDate = new Date(expirationDate)
+			if (!Number.isNaN(parsedDate.getTime()) && parsedDate.getTime() < minDate.getTime()) {
+				setExpirationDate(toISODate(minDate))
+			}
+		}
+
+		if (!hasExpiration) {
+			setShowDatePicker(false)
+		}
+	}, [hasExpiration, expirationDate, minDate])
 
 	const title = useMemo(() => {
 		return editingItem ? 'Editar Item' : 'Cadastrar Item'
@@ -111,8 +142,45 @@ export function ItemFormModal ({
 		}
 	}
 
+	const selectedExpirationDate = useMemo(() => {
+		if (!expirationDate) {
+			return minDate
+		}
+
+		const parsedDate = new Date(expirationDate)
+		if (Number.isNaN(parsedDate.getTime())) {
+			return minDate
+		}
+
+		if (parsedDate.getTime() < minDate.getTime()) {
+			return minDate
+		}
+
+		return parsedDate
+	}, [expirationDate, minDate])
+
+	const handleDateChange = (
+		event: DateTimePickerEvent,
+		selectedDate?: Date,
+	) => {
+		if (Platform.OS === 'android') {
+			setShowDatePicker(false)
+		}
+
+		if (event.type !== 'set' || !selectedDate) {
+			return
+		}
+
+		setExpirationDate(toISODate(selectedDate))
+	}
+
 	return (
-		<Modal visible={visible} animationType='slide' onRequestClose={onClose}>
+		<Modal
+			visible={visible}
+			animationType='slide'
+			onRequestClose={onClose}
+			statusBarTranslucent
+		>
 			<View style={styles.container}>
 				<Text style={styles.title}>{title}</Text>
 				<ScrollView>
@@ -161,13 +229,33 @@ export function ItemFormModal ({
 
 					{hasExpiration && (
 						<>
-							<Text style={styles.label}>Data de validade (AAAA-MM-DD)</Text>
-							<TextInput
-								value={expirationDate}
-								onChangeText={setExpirationDate}
-								placeholder='2026-12-31'
-								style={styles.input}
-							/>
+							<Text style={styles.label}>Data de validade</Text>
+							<Pressable
+								onPress={() => setShowDatePicker(true)}
+								style={styles.dateButton}
+							>
+								<Text style={styles.dateButtonText}>{expirationDate}</Text>
+							</Pressable>
+
+							{showDatePicker ? (
+								<View style={styles.datePickerWrap}>
+									<DateTimePicker
+										value={selectedExpirationDate}
+										mode='date'
+										display='default'
+										onChange={handleDateChange}
+										minimumDate={minDate}
+									/>
+									{Platform.OS === 'ios' ? (
+										<Pressable
+											onPress={() => setShowDatePicker(false)}
+											style={styles.pickerDoneButton}
+										>
+											<Text style={styles.pickerDoneText}>Concluir</Text>
+										</Pressable>
+									) : null}
+								</View>
+							) : null}
 						</>
 					)}
 
@@ -196,29 +284,32 @@ export function ItemFormModal ({
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		backgroundColor: '#fff',
-		paddingTop: 56,
+		backgroundColor: '#111827',
+		paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 22 : 22,
 		paddingHorizontal: 16,
 		paddingBottom: 12,
 	},
 	title: {
 		fontSize: 22,
-		fontWeight: '700',
+		fontWeight: '800',
+		color: '#f8fafc',
 		marginBottom: 12,
 	},
 	label: {
 		fontSize: 14,
 		fontWeight: '600',
-		color: '#1f2937',
+		color: '#e5e7eb',
 		marginBottom: 8,
 		marginTop: 10,
 	},
 	input: {
 		borderWidth: 1,
-		borderColor: '#d4d4d8',
-		borderRadius: 8,
+		borderColor: '#374151',
+		borderRadius: 12,
 		paddingHorizontal: 12,
 		paddingVertical: 10,
+		backgroundColor: '#1f2937',
+		color: '#f9fafb',
 	},
 	categoryWrap: {
 		flexDirection: 'row',
@@ -228,16 +319,19 @@ const styles = StyleSheet.create({
 	categoryButton: {
 		paddingVertical: 8,
 		paddingHorizontal: 10,
-		borderRadius: 16,
-		backgroundColor: '#f1f5f9',
+		borderRadius: 999,
+		backgroundColor: '#1f2937',
+		borderWidth: 1,
+		borderColor: '#374151',
 	},
 	categoryButtonActive: {
-		backgroundColor: '#bfdbfe',
+		backgroundColor: '#84cc16',
+		borderColor: '#84cc16',
 	},
 	categoryText: {
 		fontSize: 12,
 		fontWeight: '600',
-		color: '#0f172a',
+		color: '#f9fafb',
 	},
 	switchRow: {
 		flexDirection: 'row',
@@ -245,7 +339,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 	},
 	errorText: {
-		color: '#b91c1c',
+		color: '#fca5a5',
 		fontWeight: '600',
 		marginTop: 8,
 	},
@@ -255,34 +349,65 @@ const styles = StyleSheet.create({
 		paddingTop: 12,
 	},
 	primaryButton: {
-		backgroundColor: '#1d4ed8',
-		borderRadius: 8,
+		backgroundColor: '#84cc16',
+		borderRadius: 999,
 		paddingHorizontal: 18,
 		paddingVertical: 12,
 	},
 	primaryText: {
-		color: '#fff',
+		color: '#111827',
 		fontWeight: '700',
 	},
 	secondaryButton: {
 		borderWidth: 1,
-		borderColor: '#d4d4d8',
-		borderRadius: 8,
+		borderColor: '#374151',
+		borderRadius: 999,
 		paddingHorizontal: 18,
 		paddingVertical: 12,
+		backgroundColor: '#1f2937',
 	},
 	secondaryText: {
 		fontWeight: '700',
-		color: '#334155',
+		color: '#e5e7eb',
 	},
 	suggestionButton: {
-		backgroundColor: '#e2e8f0',
+		backgroundColor: '#1f2937',
 		padding: 10,
-		borderRadius: 8,
+		borderRadius: 999,
+		borderWidth: 1,
+		borderColor: '#374151',
 		alignSelf: 'flex-start',
 	},
 	suggestionButtonText: {
-		color: '#1e293b',
+		color: '#f9fafb',
+		fontWeight: '700',
+	},
+	dateButton: {
+		borderWidth: 1,
+		borderColor: '#374151',
+		backgroundColor: '#1f2937',
+		borderRadius: 12,
+		paddingHorizontal: 12,
+		paddingVertical: 12,
+	},
+	dateButtonText: {
+		color: '#f9fafb',
+		fontWeight: '600',
+	},
+	datePickerWrap: {
+		marginTop: 8,
+		backgroundColor: '#f9fafb',
+		borderRadius: 12,
+		paddingVertical: 6,
+		paddingHorizontal: 4,
+	},
+	pickerDoneButton: {
+		alignSelf: 'flex-end',
+		paddingHorizontal: 12,
+		paddingVertical: 8,
+	},
+	pickerDoneText: {
+		color: '#1d4ed8',
 		fontWeight: '700',
 	},
 })

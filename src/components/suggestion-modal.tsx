@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import {
 	FlatList,
 	Modal,
+	Platform,
 	Pressable,
 	StyleSheet,
+	StatusBar,
 	Text,
 	TextInput,
 	View,
@@ -45,7 +47,12 @@ export function SuggestionModal ({
 	}, [visible, search])
 
 	return (
-		<Modal visible={visible} animationType='slide' onRequestClose={onClose}>
+		<Modal
+			visible={visible}
+			animationType='slide'
+			onRequestClose={onClose}
+			statusBarTranslucent
+		>
 			<View style={styles.container}>
 				<Text style={styles.title}>Sugerir Itens</Text>
 				<TextInput
@@ -83,44 +90,57 @@ export function SuggestionModal ({
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		backgroundColor: '#fff',
-		paddingTop: 56,
+		backgroundColor: '#111827',
+		paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 22 : 22,
 		paddingHorizontal: 16,
 	},
 	title: {
 		fontSize: 20,
-		fontWeight: '700',
+		fontWeight: '800',
+		color: '#f8fafc',
 		marginBottom: 12,
 	},
 	input: {
 		borderWidth: 1,
-		borderColor: '#d4d4d8',
-		borderRadius: 8,
+		borderColor: '#374151',
+		borderRadius: 12,
 		paddingHorizontal: 12,
 		paddingVertical: 10,
 		marginBottom: 12,
+		backgroundColor: '#1f2937',
+		color: '#f9fafb',
 	},
 	itemButton: {
 		paddingVertical: 12,
+		paddingHorizontal: 10,
+		backgroundColor: '#1f2937',
+		borderRadius: 10,
+		marginBottom: 8,
 		borderBottomWidth: 1,
-		borderBottomColor: '#f1f5f9',
+		borderBottomColor: '#374151',
 	},
 	itemTitle: {
 		fontSize: 16,
-		fontWeight: '600',
+		fontWeight: '700',
+		color: '#f8fafc',
 	},
 	itemCategory: {
 		fontSize: 13,
-		color: '#64748b',
+		color: '#9ca3af',
 		marginTop: 2,
 	},
 	secondaryButton: {
 		marginTop: 16,
 		alignSelf: 'center',
-		padding: 12,
+		paddingVertical: 10,
+		paddingHorizontal: 16,
+		borderRadius: 999,
+		backgroundColor: '#1f2937',
+		borderWidth: 1,
+		borderColor: '#374151',
 	},
 	secondaryButtonText: {
-		fontWeight: '600',
-		color: '#334155',
+		fontWeight: '700',
+		color: '#e5e7eb',
 	},
 })

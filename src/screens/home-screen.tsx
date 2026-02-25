@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	Alert,
 	FlatList,
+	Image,
+	Platform,
 	Pressable,
 	SafeAreaView,
+	StatusBar,
 	StyleSheet,
+	Switch,
 	Text,
+	TextInput,
 	View,
 } from 'react-native'
 
@@ -25,6 +30,7 @@ import {
 	shouldShowNotificationPermissionGuidance,
 } from '../services/notification-service'
 import { Item, ItemInput, SuggestedItem } from '../types/models'
+import { isExpired, isExpiringSoon } from '../utils/item-status'
 
 export function HomeScreen () {
 	const [items, setItems] = useState<Item[]>([])
@@ -34,6 +40,8 @@ export function HomeScreen () {
 	const [selectedSuggestion, setSelectedSuggestion] = useState<SuggestedItem | null>(
 		null,
 	)
+	const [showOnlyAttentionItems, setShowOnlyAttentionItems] = useState(false)
+	const [nameFilter, setNameFilter] = useState('')
 
 	const loadItems = useCallback(async () => {
 		const nextItems = await listItems()
@@ -69,6 +77,26 @@ export function HomeScreen () {
 
 	const summary = useMemo(() => buildSummary(items), [items])
 
+	const filteredItems = useMemo(() => {
+		const normalizedFilter = nameFilter.trim().toLowerCase()
+
+		return items.filter((item) => {
+			const matchesName =
+				normalizedFilter.length === 0 ||
+				item.name.toLowerCase().includes(normalizedFilter)
+
+			if (!matchesName) {
+				return false
+			}
+
+			if (!showOnlyAttentionItems) {
+				return true
+			}
+
+			return isExpired(item) || isExpiringSoon(item, 30)
+		})
+	}, [items, nameFilter, showOnlyAttentionItems])
+
 	const handleOpenCreate = () => {
 		setEditingItem(null)
 		setSelectedSuggestion(null)
@@ -98,56 +126,71 @@ export function HomeScreen () {
 
 	return (
 		<SafeAreaView style={styles.container}>
+			<StatusBar barStyle='light-content' backgroundColor='#111827' />
 			<View style={styles.header}>
-				<Text style={styles.title}>Bag Survivor 2</Text>
+				<View style={styles.titleRow}>
+					<Image source={require('../../assets/icon.png')} style={styles.titleIcon} />
+					<Text style={styles.title}>Mochila de Emergência</Text>
+				</View>
 				<Pressable onPress={handleOpenCreate} style={styles.primaryButton}>
 					<Text style={styles.primaryButtonText}>Cadastrar Item</Text>
 				</Pressable>
 			</View>
 
-			<View style={styles.summaryRow}>
-				<View style={styles.summaryCard}>
-					<Text style={styles.summaryLabel}>Total</Text>
-					<Text style={styles.summaryValue}>{summary.total}</Text>
-				</View>
-				<View style={styles.summaryCard}>
-					<Text style={styles.summaryLabel}>Vencendo</Text>
-					<Text style={styles.summaryValue}>{summary.expiringSoon}</Text>
-				</View>
-				<View style={styles.summaryCard}>
-					<Text style={styles.summaryLabel}>Vencidos</Text>
-					<Text style={styles.summaryValue}>{summary.expired}</Text>
+			<View style={styles.listHeader}>
+				<Text style={styles.sectionTitle}>Itens da Mochila</Text>
+				<TextInput
+					value={nameFilter}
+					onChangeText={setNameFilter}
+					placeholder='Filtrar por nome'
+					placeholderTextColor='#94a3b8'
+					style={styles.filterInput}
+				/>
+				<View style={styles.switchRow}>
+					<Text style={styles.switchLabel}>Mostrar só vencendo ou vencidos</Text>
+					<Switch
+						value={showOnlyAttentionItems}
+						onValueChange={setShowOnlyAttentionItems}
+						trackColor={{ false: '#374151', true: '#84cc16' }}
+						thumbColor={showOnlyAttentionItems ? '#111827' : '#f9fafb'}
+					/>
 				</View>
 			</View>
 
-			{items.length === 0 ? (
-				<View style={styles.emptyState}>
-					<Text style={styles.emptyText}>
-						Você ainda não cadastrou itens. Cadastre agora para montar sua
-						mochila.
-					</Text>
-					<Pressable onPress={handleOpenCreate} style={styles.primaryButton}>
-						<Text style={styles.primaryButtonText}>Cadastrar Item</Text>
-					</Pressable>
-				</View>
-			) : (
-				<FlatList
-					data={items}
-					keyExtractor={(item) => item.id}
-					renderItem={({ item }) => (
-						<ItemCard
-							item={item}
-							onEdit={handleEdit}
-							onDelete={(id) => {
-								handleDelete(id).catch((err) => {
-									Alert.alert('Erro', (err as Error).message)
-								})
-							}}
-						/>
-					)}
-					contentContainerStyle={styles.listContent}
-				/>
-			)}
+			<FlatList
+				data={filteredItems}
+				keyExtractor={(item) => item.id}
+				renderItem={({ item }) => (
+					<ItemCard
+						item={item}
+						onEdit={handleEdit}
+						onDelete={(id) => {
+							handleDelete(id).catch((err) => {
+								Alert.alert('Erro', (err as Error).message)
+							})
+						}}
+					/>
+				)}
+				contentContainerStyle={styles.listContent}
+				ListFooterComponent={
+					items.length > 0 ? (
+						<View style={styles.statsRow}>
+							<Text style={styles.statsText}>Total: {summary.total}</Text>
+							<Text style={styles.statsText}>Vencendo: {summary.expiringSoon}</Text>
+							<Text style={styles.statsText}>Vencidos: {summary.expired}</Text>
+						</View>
+					) : null
+				}
+				ListEmptyComponent={
+					<View style={styles.emptyState}>
+						<Text style={styles.emptyText}>
+							{items.length === 0
+								? 'Você ainda não cadastrou itens. Cadastre agora para montar sua mochila.'
+								: 'Nenhum item encontrado com esse filtro.'}
+						</Text>
+					</View>
+				}
+			/>
 
 			<ItemFormModal
 				visible={isFormVisible}
@@ -170,69 +213,100 @@ export function HomeScreen () {
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		backgroundColor: '#f8fafc',
+		backgroundColor: '#0f172a',
 	},
 	header: {
 		paddingHorizontal: 16,
-		paddingTop: 8,
-		paddingBottom: 10,
+		paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 8 : 8,
+		paddingBottom: 14,
+		backgroundColor: '#111827',
+		borderBottomWidth: 1,
+		borderBottomColor: '#1f2937',
+	},
+	titleRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 10,
+	},
+	titleIcon: {
+		width: 34,
+		height: 34,
+		borderRadius: 8,
+	},
+	title: {
+		fontSize: 21,
+		fontWeight: '800',
+		color: '#f8fafc',
+	},
+	primaryButton: {
+		backgroundColor: '#84cc16',
+		marginTop: 10,
+		alignSelf: 'flex-start',
+		paddingHorizontal: 14,
+		paddingVertical: 10,
+		borderRadius: 999,
+	},
+	primaryButtonText: {
+		color: '#111827',
+		fontWeight: '700',
+	},
+	listHeader: {
+		paddingHorizontal: 16,
+		marginTop: 14,
+		marginBottom: 8,
+	},
+	sectionTitle: {
+		fontSize: 18,
+		fontWeight: '800',
+		color: '#f8fafc',
+		marginBottom: 8,
+	},
+	filterInput: {
+		borderWidth: 1,
+		borderColor: '#374151',
+		backgroundColor: '#1f2937',
+		color: '#f9fafb',
+		paddingHorizontal: 12,
+		paddingVertical: 10,
+		borderRadius: 14,
+		marginBottom: 10,
+	},
+	switchRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
 		justifyContent: 'space-between',
 	},
-	title: {
-		fontSize: 22,
-		fontWeight: '800',
-		color: '#0f172a',
-	},
-	primaryButton: {
-		backgroundColor: '#1d4ed8',
-		paddingHorizontal: 14,
-		paddingVertical: 10,
-		borderRadius: 8,
-	},
-	primaryButtonText: {
-		color: '#fff',
-		fontWeight: '700',
-	},
-	summaryRow: {
-		flexDirection: 'row',
-		gap: 8,
-		paddingHorizontal: 16,
-		marginBottom: 12,
-	},
-	summaryCard: {
-		flex: 1,
-		backgroundColor: '#fff',
-		padding: 12,
-		borderRadius: 10,
-		borderWidth: 1,
-		borderColor: '#e2e8f0',
-	},
-	summaryLabel: {
-		color: '#64748b',
+	switchLabel: {
+		color: '#cbd5e1',
 		fontWeight: '600',
-		fontSize: 12,
-	},
-	summaryValue: {
-		marginTop: 4,
-		fontSize: 20,
-		fontWeight: '800',
-		color: '#0f172a',
+		fontSize: 14,
 	},
 	emptyState: {
 		paddingHorizontal: 16,
 		paddingVertical: 24,
-		alignItems: 'flex-start',
-		gap: 12,
+		alignItems: 'center',
 	},
 	emptyText: {
 		fontSize: 16,
 		lineHeight: 22,
-		color: '#334155',
+		color: '#d1d5db',
+		textAlign: 'center',
 	},
 	listContent: {
 		paddingHorizontal: 16,
-		paddingBottom: 24,
+		paddingBottom: 32,
+		paddingTop: 6,
+		flexGrow: 1,
+	},
+	statsRow: {
+		marginTop: 6,
+		paddingVertical: 8,
+		flexDirection: 'row',
+		justifyContent: 'space-between',
+	},
+	statsText: {
+		color: '#9ca3af',
+		fontSize: 12,
+		fontWeight: '600',
 	},
 })
