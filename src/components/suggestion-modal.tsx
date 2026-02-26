@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
 	FlatList,
 	Modal,
 	Platform,
 	Pressable,
+	ScrollView,
 	StyleSheet,
 	StatusBar,
 	Text,
@@ -12,7 +13,7 @@ import {
 } from 'react-native'
 
 import { listSuggestedItems } from '../services/items-service'
-import { SuggestedItem } from '../types/models'
+import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
 import { categoryLabels } from '../constants/categories'
 
 interface SuggestionModalProps {
@@ -28,6 +29,7 @@ export function SuggestionModal ({
 }: SuggestionModalProps) {
 	const [search, setSearch] = useState('')
 	const [items, setItems] = useState<SuggestedItem[]>([])
+	const [categoryFilter, setCategoryFilter] = useState<ItemCategory | 'all'>('all')
 
 	useEffect(() => {
 		if (!visible) {
@@ -46,6 +48,18 @@ export function SuggestionModal ({
 		}
 	}, [visible, search])
 
+	const filteredItems = useMemo(() => {
+		return items
+			.filter((item) => {
+				if (categoryFilter === 'all') {
+					return true
+				}
+
+				return item.category === categoryFilter
+			})
+			.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+	}, [items, categoryFilter])
+
 	return (
 		<Modal
 			visible={visible}
@@ -60,9 +74,38 @@ export function SuggestionModal ({
 					onChangeText={setSearch}
 					placeholder='Buscar sugestão'
 					style={styles.input}
+					placeholderTextColor='#cbd5e1'
 				/>
+				<ScrollView
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					style={styles.categoryFilterScroll}
+					contentContainerStyle={styles.categoryFilterWrap}
+				>
+					<Pressable
+						onPress={() => setCategoryFilter('all')}
+						style={[
+							styles.categoryFilterButton,
+							categoryFilter === 'all' && styles.categoryFilterButtonActive,
+						]}
+					>
+						<Text numberOfLines={1} style={styles.categoryFilterText}>Todas</Text>
+					</Pressable>
+					{ITEM_CATEGORIES.map((category) => (
+						<Pressable
+							key={category}
+							onPress={() => setCategoryFilter(category)}
+							style={[
+								styles.categoryFilterButton,
+								categoryFilter === category && styles.categoryFilterButtonActive,
+							]}
+						>
+							<Text numberOfLines={1} style={styles.categoryFilterText}>{categoryLabels[category]}</Text>
+						</Pressable>
+					))}
+				</ScrollView>
 				<FlatList
-					data={items}
+					data={filteredItems}
 					keyExtractor={(item) => item.id}
 					renderItem={({ item }) => (
 						<Pressable
@@ -73,9 +116,6 @@ export function SuggestionModal ({
 							style={styles.itemButton}
 						>
 							<Text style={styles.itemTitle}>{item.name}</Text>
-							<Text style={styles.itemCategory}>
-								{categoryLabels[item.category]}
-							</Text>
 						</Pressable>
 					)}
 				/>
@@ -102,13 +142,51 @@ const styles = StyleSheet.create({
 	},
 	input: {
 		borderWidth: 1,
-		borderColor: '#374151',
 		borderRadius: 12,
 		paddingHorizontal: 12,
 		paddingVertical: 10,
-		marginBottom: 12,
+		marginBottom: 10,
+		borderColor: '#374151',
 		backgroundColor: '#1f2937',
 		color: '#f9fafb',
+	},
+	categoryFilterWrap: {
+		paddingRight: 12,
+		marginTop: 5,
+		height: 25,
+		gap: 8,
+		alignItems: 'center',
+	},
+	categoryFilterScroll: {
+		marginTop:8,
+		marginBottom: 15,
+		minHeight: 40,
+		maxHeight: 45,
+	},
+	categoryFilterButton: {
+		height: 36,
+		marginTop:10,
+		marginBottom: 8,
+		paddingHorizontal: 14,
+		borderRadius: 999,
+		justifyContent: 'center',
+		alignItems: 'center',
+		alignSelf: 'center',
+		flexShrink: 0,
+		backgroundColor: '#1f2937',
+		borderWidth: 1,
+		borderColor: '#374151',
+	},
+	categoryFilterButtonActive: {
+		backgroundColor: '#84cc16',
+		borderColor: '#84cc16',
+	},
+	categoryFilterText: {
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: '600',
+		color: '#f9fafb',
+		includeFontPadding: false,
 	},
 	itemButton: {
 		paddingVertical: 12,

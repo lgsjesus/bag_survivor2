@@ -2,6 +2,19 @@ export function toISODate (date: Date) {
 	return date.toISOString().slice(0, 10)
 }
 
+export function formatISODateToBR (dateString: string) {
+	if (!dateString) {
+		return ''
+	}
+
+	const [year, month, day] = dateString.split('-')
+	if (!year || !month || !day) {
+		return dateString
+	}
+
+	return `${day}/${month}/${year}`
+}
+
 export function formatDate (dateString: string | null) {
 	if (!dateString) {
 		return 'Sem validade'

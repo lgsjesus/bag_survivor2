@@ -16,7 +16,7 @@ import {
 } from 'react-native'
 
 import { categoryLabels } from '../constants/categories'
-import { toISODate } from '../utils/date'
+import { formatISODateToBR, toISODate } from '../utils/date'
 import {
 	ITEM_CATEGORIES,
 	Item,
@@ -174,6 +174,10 @@ export function ItemFormModal ({
 		setExpirationDate(toISODate(selectedDate))
 	}
 
+	const displayedExpirationDate = useMemo(() => {
+		return formatISODateToBR(expirationDate)
+	}, [expirationDate])
+
 	return (
 		<Modal
 			visible={visible}
@@ -193,6 +197,7 @@ export function ItemFormModal ({
 						value={name}
 						onChangeText={setName}
 						placeholder='Ex.: Água'
+						placeholderTextColor='#cbd5e1'
 						style={styles.input}
 					/>
 
@@ -234,11 +239,27 @@ export function ItemFormModal ({
 								onPress={() => setShowDatePicker(true)}
 								style={styles.dateButton}
 							>
-								<Text style={styles.dateButtonText}>{expirationDate}</Text>
+								<Text style={styles.dateButtonText}>{displayedExpirationDate}</Text>
 							</Pressable>
 
 							{showDatePicker ? (
-								<View style={styles.datePickerWrap}>
+								Platform.OS === 'ios' ? (
+									<View style={styles.datePickerWrap}>
+										<DateTimePicker
+											value={selectedExpirationDate}
+											mode='date'
+											display='default'
+											onChange={handleDateChange}
+											minimumDate={minDate}
+										/>
+										<Pressable
+											onPress={() => setShowDatePicker(false)}
+											style={styles.pickerDoneButton}
+										>
+											<Text style={styles.pickerDoneText}>Concluir</Text>
+										</Pressable>
+									</View>
+								) : (
 									<DateTimePicker
 										value={selectedExpirationDate}
 										mode='date'
@@ -246,15 +267,7 @@ export function ItemFormModal ({
 										onChange={handleDateChange}
 										minimumDate={minDate}
 									/>
-									{Platform.OS === 'ios' ? (
-										<Pressable
-											onPress={() => setShowDatePicker(false)}
-											style={styles.pickerDoneButton}
-										>
-											<Text style={styles.pickerDoneText}>Concluir</Text>
-										</Pressable>
-									) : null}
-								</View>
+								)
 							) : null}
 						</>
 					)}
@@ -304,10 +317,10 @@ const styles = StyleSheet.create({
 	},
 	input: {
 		borderWidth: 1,
-		borderColor: '#374151',
 		borderRadius: 12,
 		paddingHorizontal: 12,
 		paddingVertical: 10,
+		borderColor: '#374151',
 		backgroundColor: '#1f2937',
 		color: '#f9fafb',
 	},
@@ -396,8 +409,11 @@ const styles = StyleSheet.create({
 	},
 	datePickerWrap: {
 		marginTop: 8,
-		backgroundColor: '#f9fafb',
+		backgroundColor: '#1f2937',
+		borderWidth: 1,
+		borderColor: '#374151',
 		borderRadius: 12,
+		overflow: 'hidden',
 		paddingVertical: 6,
 		paddingHorizontal: 4,
 	},
