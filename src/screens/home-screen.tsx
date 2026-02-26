@@ -5,7 +5,6 @@ import {
 	Image,
 	Platform,
 	Pressable,
-	SafeAreaView,
 	StatusBar,
 	StyleSheet,
 	Switch,
@@ -13,6 +12,7 @@ import {
 	TextInput,
 	View,
 } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { ItemCard } from '../components/item-card'
 import { ItemFormModal } from '../components/item-form-modal'
@@ -25,8 +25,8 @@ import {
 	updateItemById,
 } from '../services/items-service'
 import {
+	isNotificationRuntimeSupported,
 	runDailyExpirationCheck,
-	scheduleDailyReminder,
 	shouldShowNotificationPermissionGuidance,
 } from '../services/notification-service'
 import { Item, ItemInput, SuggestedItem } from '../types/models'
@@ -54,25 +54,22 @@ export function HomeScreen () {
 			Alert.alert('Erro', (err as Error).message)
 		})
 
-		scheduleDailyReminder()
-			.then(async (granted) => {
-				if (granted) {
-					return
-				}
+		if (!isNotificationRuntimeSupported()) {
+			shouldShowNotificationPermissionGuidance()
+				.then((shouldShow) => {
+					if (!shouldShow) {
+						return
+					}
 
-				const shouldShow =
-					await shouldShowNotificationPermissionGuidance()
-
-				if (shouldShow) {
 					Alert.alert(
-						'Ative as notificações',
-						'Permissão de notificação negada. Ative nas configurações do sistema para receber alertas de vencimento.',
+						'Notificações no Expo Go',
+						'Use um development build para testar notificações locais sem limitações do Expo Go.',
 					)
-				}
-			})
-			.catch(() => {
-				// fluxo não bloqueante
-			})
+				})
+				.catch(() => {
+					// fluxo não bloqueante
+				})
+		}
 	}, [loadItems])
 
 	const summary = useMemo(() => buildSummary(items), [items])
@@ -93,7 +90,7 @@ export function HomeScreen () {
 				return true
 			}
 
-			return isExpired(item) || isExpiringSoon(item, 30)
+			return isExpired(item) || isExpiringSoon(item, 7)
 		})
 	}, [items, nameFilter, showOnlyAttentionItems])
 
@@ -147,7 +144,9 @@ export function HomeScreen () {
 					style={styles.filterInput}
 				/>
 				<View style={styles.switchRow}>
-					<Text style={styles.switchLabel}>Mostrar só vencendo ou vencidos</Text>
+					<Text style={styles.switchLabel}>
+						Mostrar só vencendo (7 dias) ou vencidos
+					</Text>
 					<Switch
 						value={showOnlyAttentionItems}
 						onValueChange={setShowOnlyAttentionItems}
@@ -176,7 +175,9 @@ export function HomeScreen () {
 					items.length > 0 ? (
 						<View style={styles.statsRow}>
 							<Text style={styles.statsText}>Total: {summary.total}</Text>
-							<Text style={styles.statsText}>Vencendo: {summary.expiringSoon}</Text>
+							<Text style={styles.statsText}>
+								Vencendo (7 dias): {summary.expiringSoon}
+							</Text>
 							<Text style={styles.statsText}>Vencidos: {summary.expired}</Text>
 						</View>
 					) : null

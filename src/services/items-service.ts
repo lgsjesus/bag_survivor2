@@ -183,7 +183,7 @@ export function buildSummary (items: Item[]): ItemSummary {
 			continue
 		}
 
-		if (isExpiringSoon(item, 30)) {
+		if (isExpiringSoon(item, 7)) {
 			expiringSoon += 1
 		}
 	}

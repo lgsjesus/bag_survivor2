@@ -1,15 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import Constants, { ExecutionEnvironment } from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 
 import { Item } from '../types/models'
 import { isExpired, isExpiringSoon } from '../utils/item-status'
 import { getTodayKey } from './items-service'
 
-const DAILY_NOTIFICATION_ID = 'daily-expiration-reminder'
 const LAST_CHECK_KEY = 'last-notification-check'
 const NOTIFICATION_GUIDANCE_KEY = 'notification-guidance-shown'
 
+export function isNotificationRuntimeSupported () {
+	return Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
+}
+
 export async function requestNotificationPermission () {
+	if (!isNotificationRuntimeSupported()) {
+		return false
+	}
+
 	const current = await Notifications.getPermissionsAsync()
 	if (current.granted) {
 		return true
@@ -17,29 +25,6 @@ export async function requestNotificationPermission () {
 
 	const next = await Notifications.requestPermissionsAsync()
 	return next.granted
-}
-
-export async function scheduleDailyReminder () {
-	const granted = await requestNotificationPermission()
-	if (!granted) {
-		return false
-	}
-
-	await Notifications.cancelScheduledNotificationAsync(DAILY_NOTIFICATION_ID)
-	await Notifications.scheduleNotificationAsync({
-		identifier: DAILY_NOTIFICATION_ID,
-		content: {
-			title: 'Bag Survivor 2',
-			body: 'Verifique os itens da mochila e mantenha tudo em dia.',
-		},
-		trigger: {
-			type: Notifications.SchedulableTriggerInputTypes.DAILY,
-			hour: 9,
-			minute: 0,
-		},
-	})
-
-	return true
 }
 
 export async function shouldShowNotificationPermissionGuidance () {
@@ -64,7 +49,7 @@ export async function runDailyExpirationCheck (items: Item[]) {
 	await AsyncStorage.setItem(LAST_CHECK_KEY, today)
 
 	const expiredCount = items.filter((item) => isExpired(item)).length
-	const expiringSoonCount = items.filter((item) => isExpiringSoon(item, 30)).length
+	const expiringSoonCount = items.filter((item) => isExpiringSoon(item, 7)).length
 
 	if (expiredCount === 0 && expiringSoonCount === 0) {
 		return
@@ -77,9 +62,9 @@ export async function runDailyExpirationCheck (items: Item[]) {
 
 	await Notifications.scheduleNotificationAsync({
 		content: {
-			title: 'Bag Survivor 2',
+			title: 'Mochila de Sobrevivência',
 			body:
-				'Alguns itens da sua mochila estão próximos do vencimento. Verifique e substitua se necessário.',
+				'Existem itens vencidos ou vencendo nos próximos 7 dias. Verifique e substitua se necessário.',
 		},
 		trigger: null,
 	})

@@ -28,6 +28,26 @@ npm start
 
 Para abrir no Android/iOS use o menu do Expo (`a` / `i`) ou Expo Go.
 
+## Notificações no Expo Go
+
+`expo-notifications` não tem suporte completo no Expo Go. Para testar permissões,
+agendamento diário e comportamento real de notificações locais, use um
+**development build**.
+
+Fluxo recomendado:
+
+```bash
+npm install
+npx expo prebuild
+npx expo run:android
+```
+
+Depois inicie o bundler para o dev client:
+
+```bash
+npx expo start --dev-client
+```
+
 ## Estrutura principal
 
 - `src/db/migrations.ts`: schema + seed inicial das sugestões
