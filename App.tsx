@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import * as Notifications from 'expo-notifications'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { HomeScreen } from './src/screens/home-screen'
 
@@ -21,5 +22,9 @@ export default function App () {
 		}
 	}, [])
 
-	return <HomeScreen />
+	return (
+		<SafeAreaProvider>
+			<HomeScreen />
+		</SafeAreaProvider>
+	)
 }

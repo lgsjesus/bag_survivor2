@@ -2,15 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import {
 	FlatList,
 	Modal,
-	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	StatusBar,
 	Text,
 	TextInput,
 	View,
 } from 'react-native'
+import { SafeAreaView,useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { listSuggestedItems } from '../services/items-service'
 import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
@@ -27,6 +26,7 @@ export function SuggestionModal ({
 	onClose,
 	onSelect,
 }: SuggestionModalProps) {
+	const insets = useSafeAreaInsets()
 	const [search, setSearch] = useState('')
 	const [items, setItems] = useState<SuggestedItem[]>([])
 	const [categoryFilter, setCategoryFilter] = useState<ItemCategory | 'all'>('all')
@@ -67,7 +67,18 @@ export function SuggestionModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<View style={styles.container}>
+			<SafeAreaView
+				style={[
+					styles.container,
+					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
+				]}
+			>
+			<View
+				style={[
+					styles.container,
+					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
+				]}
+			>
 				<Text style={styles.title}>Sugerir Itens</Text>
 				<TextInput
 					value={search}
@@ -123,6 +134,7 @@ export function SuggestionModal ({
 					<Text style={styles.secondaryButtonText}>Fechar</Text>
 				</Pressable>
 			</View>
+			</SafeAreaView>
 		</Modal>
 	)
 }
@@ -131,7 +143,6 @@ const styles = StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: '#111827',
-		paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 22 : 22,
 		paddingHorizontal: 16,
 	},
 	title: {
