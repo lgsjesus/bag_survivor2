@@ -46,12 +46,14 @@ Regras de cadastro:
 - `data_validade` não pode ser anterior à data atual quando informada
 - Salvar `created_at` automaticamente
 
-### 3.4 Sugestão de Itens
-Na tela de cadastro deve existir opção **Sugerir Itens**.
 
-Comportamento:
+### 3.4 Sugestão de Itens
+Na tela de cadastro existe a opção **Sugerir Itens**.
+
+Comportamento atualizado:
 - Ler itens de uma base local de sugestões (ex.: tabela `suggested_items`).
 - Permitir busca e seleção rápida de sugestão.
+- **Filtros disponíveis:** por categoria e busca por nome.
 - Ao selecionar sugestão, preencher automaticamente nome e categoria.
 - Usuário ajusta quantidade e validade antes de salvar.
 
@@ -128,11 +130,13 @@ Boas práticas de notificação:
 4. App pré-preenche dados básicos.
 5. Usuário confirma quantidade/validade e salva.
 
+
 ### Fluxo D — Alertas de vencimento
 1. Rotina diária executa verificação.
 2. App identifica itens vencidos e próximos ao vencimento.
 3. Dispara notificação local.
-4. Usuário abre app e revisa itens sinalizados.
+4. **Na tela inicial, itens vencidos e próximos ao vencimento são destacados com aviso visual e filtro rápido.**
+5. Usuário abre app e revisa itens sinalizados.
 
 ## 7) Critérios de Aceitação (MVP)
 
@@ -145,6 +149,7 @@ Boas práticas de notificação:
 - [ ] Usuário consegue editar e excluir item existente.
 - [ ] Se o item ja tiver cadastrado, o app deve permitir atualizar a quantidade e/ou data de validade (sem criar duplicata).
 
+
 ## 8) Requisitos Não Funcionais
 
 - Plataforma: Android e iOS (React Native).
@@ -152,6 +157,7 @@ Boas práticas de notificação:
 - Funcionamento offline obrigatório para CRUD de itens e sugestões.
 - Performance: listagem inicial em até 1s com até 1.000 itens locais.
 - Privacidade: dados armazenados localmente no dispositivo no MVP.
+- **Build local via EAS Build documentado no README.**
 
 ## 9) Sugestões Técnicas de Implementação
 
