@@ -12,8 +12,8 @@ import {
 	Switch,
 	TextInput,
 	View,
-	StatusBar,
 } from 'react-native'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { categoryLabels } from '../constants/categories'
 import { formatISODateToBR, toISODate } from '../utils/date'
@@ -51,6 +51,7 @@ export function ItemFormModal ({
 	onOpenSuggestions,
 	selectedSuggestion,
 }: ItemFormModalProps) {
+	const insets = useSafeAreaInsets()
 	const [name, setName] = useState('')
 	const [category, setCategory] = useState<ItemCategory>('suprimentos')
 	const [quantityText, setQuantityText] = useState('1')
@@ -185,7 +186,18 @@ export function ItemFormModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<View style={styles.container}>
+			<SafeAreaView
+				style={[
+					styles.container,
+					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
+				]}
+			>
+			<View
+				style={[
+					styles.container,
+					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
+				]}
+			>
 				<Text style={styles.title}>{title}</Text>
 				<ScrollView>
 					<Pressable onPress={onOpenSuggestions} style={styles.suggestionButton}>
@@ -290,6 +302,7 @@ export function ItemFormModal ({
 					</Pressable>
 				</View>
 			</View>
+			</SafeAreaView>
 		</Modal>
 	)
 }
@@ -298,9 +311,7 @@ const styles = StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: '#111827',
-		paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 22 : 22,
 		paddingHorizontal: 16,
-		paddingBottom: 12,
 	},
 	title: {
 		fontSize: 22,

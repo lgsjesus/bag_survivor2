@@ -3,7 +3,6 @@ import {
 	Alert,
 	FlatList,
 	Image,
-	Platform,
 	Pressable,
 	StatusBar,
 	StyleSheet,
@@ -12,7 +11,7 @@ import {
 	TextInput,
 	View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ItemCard } from '../components/item-card'
 import { ItemFormModal } from '../components/item-form-modal'
@@ -33,6 +32,7 @@ import { Item, ItemInput, SuggestedItem } from '../types/models'
 import { isExpired, isExpiringSoon } from '../utils/item-status'
 
 export function HomeScreen () {
+	const insets = useSafeAreaInsets()
 	const [items, setItems] = useState<Item[]>([])
 	const [isFormVisible, setIsFormVisible] = useState(false)
 	const [isSuggestionVisible, setIsSuggestionVisible] = useState(false)
@@ -122,9 +122,9 @@ export function HomeScreen () {
 	}
 
 	return (
-		<SafeAreaView style={styles.container}>
+		<SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
 			<StatusBar barStyle='light-content' backgroundColor='#111827' />
-			<View style={styles.header}>
+			<View style={[styles.header, { paddingTop: insets.top + 8 }]}>
 				<View style={styles.titleRow}>
 					<Image source={require('../../assets/icon.png')} style={styles.titleIcon} />
 					<Text style={styles.title}>Mochila de Emergência</Text>
@@ -218,7 +218,6 @@ const styles = StyleSheet.create({
 	},
 	header: {
 		paddingHorizontal: 16,
-		paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 8 : 8,
 		paddingBottom: 14,
 		backgroundColor: '#111827',
 		borderBottomWidth: 1,
