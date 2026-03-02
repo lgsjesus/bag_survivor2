@@ -8,8 +8,8 @@ import {
 	Text,
 	TextInput,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { listSuggestedItems } from '../services/items-service'
 import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
 import { categoryLabels } from '../constants/categories'

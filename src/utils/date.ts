@@ -47,3 +47,11 @@ export function isTodayOrPast (dateString: string) {
 
 	return date.getTime() <= today.getTime()
 }
+
+export function hasReachedTimeOfDay (hour: number, minute: number) {
+	const now = new Date()
+	const target = new Date(now)
+	target.setHours(hour, minute, 0, 0)
+
+	return now.getTime() >= target.getTime()
+}

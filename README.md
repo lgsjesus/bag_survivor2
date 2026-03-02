@@ -12,7 +12,8 @@ com armazenamento local SQLite, sugestões por seed de PDF e alertas locais.
 - Cadastro por sugestão com busca (`suggested_items`)
 - Regras para evitar duplicata (atualiza item existente por `nome + categoria`)
 - Seed local de sugestões baseada no PDF
-- Verificação diária de vencimento e notificação local
+- Verificação diária às 09:00 de vencimento e notificação local
+- Validação na abertura fria do app com aviso imediato quando houver itens críticos
 
 ## Requisitos
 
@@ -88,6 +89,14 @@ Depois inicie o bundler para o dev client:
 ```bash
 npx expo start --dev-client
 ```
+
+## Regras de notificação
+
+- Às 09:00 (horário local), o app tenta validar itens vencidos/vencendo e enviar aviso local.
+- A execução da regra das 09:00 é persistida 1x por dia para evitar repetição no mesmo dia.
+- Ao abrir o app (abertura fria), o app valida novamente itens críticos e avisa se necessário.
+- A validação de abertura não grava execução no banco/storage.
+- Em iOS, a execução em background depende das políticas do sistema e pode não ocorrer exatamente às 09:00.
 
 ## Estrutura principal
 

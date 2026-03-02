@@ -1,6 +1,6 @@
 import { getDatabase } from '../db/client'
 import { createId } from '../utils/id'
-import { isTodayOrFuture, toISODate } from '../utils/date'
+import { isTodayOrFuture } from '../utils/date'
 import {
 	Item,
 	ItemInput,
@@ -196,5 +196,10 @@ export function buildSummary (items: Item[]): ItemSummary {
 }
 
 export function getTodayKey () {
-	return toISODate(new Date())
+	const now = new Date()
+	const year = now.getFullYear()
+	const month = String(now.getMonth() + 1).padStart(2, '0')
+	const day = String(now.getDate()).padStart(2, '0')
+
+	return `${year}-${month}-${day}`
 }

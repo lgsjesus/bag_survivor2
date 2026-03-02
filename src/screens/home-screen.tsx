@@ -24,8 +24,8 @@ import {
 	updateItemById,
 } from '../services/items-service'
 import {
+	checkAndNotifyAtOpen,
 	isNotificationRuntimeSupported,
-	runDailyExpirationCheck,
 	shouldShowNotificationPermissionGuidance,
 } from '../services/notification-service'
 import { Item, ItemInput, SuggestedItem } from '../types/models'
@@ -43,14 +43,17 @@ export function HomeScreen () {
 	const [showOnlyAttentionItems, setShowOnlyAttentionItems] = useState(false)
 	const [nameFilter, setNameFilter] = useState('')
 
-	const loadItems = useCallback(async () => {
+	const loadItems = useCallback(async (options?: { notifyOnOpen?: boolean }) => {
 		const nextItems = await listItems()
 		setItems(nextItems)
-		await runDailyExpirationCheck(nextItems)
+
+		if (options?.notifyOnOpen) {
+			await checkAndNotifyAtOpen(nextItems)
+		}
 	}, [])
 
 	useEffect(() => {
-		loadItems().catch((err) => {
+		loadItems({ notifyOnOpen: true }).catch((err) => {
 			Alert.alert('Erro', (err as Error).message)
 		})
 
