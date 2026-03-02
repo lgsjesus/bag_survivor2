@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
 		color: '#f9fafb',
 	},
 	categoryWrap: {
-		flexDirection: 'row',
+		flexDirection: 'column',
 		flexWrap: 'wrap',
 		gap: 8,
 	},

@@ -9,7 +9,7 @@ import {
 	TextInput,
 } from 'react-native'
 
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets  } from 'react-native-safe-area-context'
 import { listSuggestedItems } from '../services/items-service'
 import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
 import { categoryLabels } from '../constants/categories'
@@ -25,6 +25,7 @@ export function SuggestionModal ({
 	onClose,
 	onSelect,
 }: SuggestionModalProps) {
+	const insets = useSafeAreaInsets()
 	const [search, setSearch] = useState('')
 	const [items, setItems] = useState<SuggestedItem[]>([])
 	const [categoryFilter, setCategoryFilter] = useState<ItemCategory | 'all'>('all')
@@ -65,12 +66,7 @@ export function SuggestionModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<SafeAreaView
-				style={[
-					styles.container,
-					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
-				]}
-			>
+			<SafeAreaView style={[styles.container, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 }]}>
 				<Text style={styles.title}>Sugerir Itens</Text>
 				<TextInput
 					value={search}
@@ -81,7 +77,7 @@ export function SuggestionModal ({
 				/>
 				<ScrollView
 					horizontal
-					showsHorizontalScrollIndicator={false}
+					showsHorizontalScrollIndicator={true}
 					style={styles.categoryFilterScroll}
 					contentContainerStyle={styles.categoryFilterWrap}
 				>
