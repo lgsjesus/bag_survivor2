@@ -8,8 +8,8 @@ import {
 	Text,
 	TextInput,
 } from 'react-native'
-import { SafeAreaView,useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { listSuggestedItems } from '../services/items-service'
 import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
 import { categoryLabels } from '../constants/categories'
@@ -25,7 +25,6 @@ export function SuggestionModal ({
 	onClose,
 	onSelect,
 }: SuggestionModalProps) {
-	const insets = useSafeAreaInsets()
 	const [search, setSearch] = useState('')
 	const [items, setItems] = useState<SuggestedItem[]>([])
 	const [categoryFilter, setCategoryFilter] = useState<ItemCategory | 'all'>('all')
@@ -204,11 +203,6 @@ const styles = StyleSheet.create({
 		fontSize: 16,
 		fontWeight: '700',
 		color: '#f8fafc',
-	},
-	itemCategory: {
-		fontSize: 13,
-		color: '#9ca3af',
-		marginTop: 2,
 	},
 	secondaryButton: {
 		marginTop: 16,
