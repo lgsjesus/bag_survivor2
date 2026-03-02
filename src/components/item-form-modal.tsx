@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
 		color: '#e5e7eb',
 	},
 	suggestionButton: {
-		backgroundColor: '#1f2937',
+		backgroundColor: '#3d80df',
 		padding: 10,
 		borderRadius: 999,
 		borderWidth: 1,
