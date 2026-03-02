@@ -65,7 +65,12 @@ export function SuggestionModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<SafeAreaView style={[styles.container, { paddingTop: 16, paddingBottom: 12 }]}>
+			<SafeAreaView
+				style={[
+					styles.container,
+					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
+				]}
+			>
 				<Text style={styles.title}>Sugerir Itens</Text>
 				<TextInput
 					value={search}
