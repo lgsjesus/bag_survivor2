@@ -13,7 +13,7 @@ import {
 	TextInput,
 	View,
 } from 'react-native'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { categoryLabels } from '../constants/categories'
 import { formatISODateToBR, toISODate } from '../utils/date'
@@ -51,7 +51,6 @@ export function ItemFormModal ({
 	onOpenSuggestions,
 	selectedSuggestion,
 }: ItemFormModalProps) {
-	const insets = useSafeAreaInsets()
 	const [name, setName] = useState('')
 	const [category, setCategory] = useState<ItemCategory>('suprimentos')
 	const [quantityText, setQuantityText] = useState('1')
@@ -186,18 +185,7 @@ export function ItemFormModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<SafeAreaView
-				style={[
-					styles.container,
-					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
-				]}
-			>
-			<View
-				style={[
-					styles.container,
-					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
-				]}
-			>
+			<SafeAreaView style={[styles.container, { paddingTop: 16, paddingBottom: 12 }]}>
 				<Text style={styles.title}>{title}</Text>
 				<ScrollView>
 					<Pressable onPress={onOpenSuggestions} style={styles.suggestionButton}>
@@ -301,7 +289,6 @@ export function ItemFormModal ({
 						</Text>
 					</Pressable>
 				</View>
-			</View>
 			</SafeAreaView>
 		</Modal>
 	)
