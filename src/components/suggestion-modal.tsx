@@ -7,9 +7,9 @@ import {
 	StyleSheet,
 	Text,
 	TextInput,
-	View,
 } from 'react-native'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+
+import { SafeAreaView, useSafeAreaInsets  } from 'react-native-safe-area-context'
 import { listSuggestedItems } from '../services/items-service'
 import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
 import { categoryLabels } from '../constants/categories'
@@ -66,18 +66,7 @@ export function SuggestionModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<SafeAreaView
-				style={[
-					styles.container,
-					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
-				]}
-			>
-			<View
-				style={[
-					styles.container,
-					{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 },
-				]}
-			>
+			<SafeAreaView style={[styles.container, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 }]}>
 				<Text style={styles.title}>Sugerir Itens</Text>
 				<TextInput
 					value={search}
@@ -88,7 +77,7 @@ export function SuggestionModal ({
 				/>
 				<ScrollView
 					horizontal
-					showsHorizontalScrollIndicator={false}
+					showsHorizontalScrollIndicator={true}
 					style={styles.categoryFilterScroll}
 					contentContainerStyle={styles.categoryFilterWrap}
 				>
@@ -132,7 +121,6 @@ export function SuggestionModal ({
 				<Pressable onPress={onClose} style={styles.secondaryButton}>
 					<Text style={styles.secondaryButtonText}>Fechar</Text>
 				</Pressable>
-			</View>
 			</SafeAreaView>
 		</Modal>
 	)
@@ -211,11 +199,6 @@ const styles = StyleSheet.create({
 		fontSize: 16,
 		fontWeight: '700',
 		color: '#f8fafc',
-	},
-	itemCategory: {
-		fontSize: 13,
-		color: '#9ca3af',
-		marginTop: 2,
 	},
 	secondaryButton: {
 		marginTop: 16,
