@@ -66,7 +66,7 @@ O app deve criar rotina de alerta local diário para itens próximos ao vencimen
 
 Regras mínimas:
 - Verificação diária (ex.: 09:00 local).
-- Considerar **próximo ao vencimento** quando faltar até **30 dias**.
+- Considerar **próximo ao vencimento** quando faltar até **7 dias** (contados em dias de calendário). O mesmo prazo vale para o resumo, o filtro da tela inicial e o badge do card.
 - Notificar também itens **já vencidos**.
 - Mensagem sugerida:
 	- "Alguns itens da sua mochila estão próximos do vencimento. Verifique e substitua se necessário."
@@ -191,7 +191,7 @@ Boas práticas de notificação:
 ## 12) Riscos e Mitigações
 
 - Permissão de notificação negada → exibir orientação in-app para ativação manual.
-- Datas inválidas por fuso/locale → padronizar armazenamento em UTC e exibição local.
+- Datas inválidas por fuso/locale → armazenar `created_at`/`updated_at` em UTC e a validade como data de calendário (`YYYY-MM-DD`), sempre interpretada no fuso local.
 - Qualidade das sugestões extraídas do PDF → revisar e curar seed antes de release.
 
 ## 13) Definição de Pronto (Definition of Done)

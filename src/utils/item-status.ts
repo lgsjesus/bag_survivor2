@@ -1,4 +1,5 @@
 import { Item } from '../types/models'
+import { parseISODate } from './date'
 
 export interface ItemStatus {
 	label: 'em-dia' | 'vencendo' | 'vencido'
@@ -7,19 +8,22 @@ export interface ItemStatus {
 
 const DAY_IN_MS = 1000 * 60 * 60 * 24
 
+/** Prazo, em dias de calendário, para considerar um item "vencendo". */
+export const EXPIRING_SOON_DAYS = 7
+
 export function isExpired (item: Item, now = new Date()) {
 	if (!item.hasExpiration || !item.expirationDate) {
 		return false
 	}
 
-	const expiration = new Date(item.expirationDate)
+	const expiration = parseISODate(item.expirationDate)
 	expiration.setHours(23, 59, 59, 999)
 	return expiration.getTime() < now.getTime()
 }
 
 export function isExpiringSoon (
 	item: Item,
-	thresholdDays = 30,
+	thresholdDays = EXPIRING_SOON_DAYS,
 	now = new Date(),
 ) {
 	if (!item.hasExpiration || !item.expirationDate) {
@@ -30,10 +34,12 @@ export function isExpiringSoon (
 		return false
 	}
 
-	const expiration = new Date(item.expirationDate)
-	expiration.setHours(23, 59, 59, 999)
-	const diff = expiration.getTime() - now.getTime()
-	const days = Math.ceil(diff / DAY_IN_MS)
+	const today = new Date(now)
+	today.setHours(0, 0, 0, 0)
+
+	const expiration = parseISODate(item.expirationDate)
+	const diff = expiration.getTime() - today.getTime()
+	const days = Math.round(diff / DAY_IN_MS)
 	return days <= thresholdDays
 }
 

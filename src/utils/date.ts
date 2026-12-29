@@ -1,5 +1,19 @@
+/** Formata a data como `YYYY-MM-DD` no fuso local. */
 export function toISODate (date: Date) {
-	return date.toISOString().slice(0, 10)
+	const year = date.getFullYear()
+	const month = String(date.getMonth() + 1).padStart(2, '0')
+	const day = String(date.getDate()).padStart(2, '0')
+
+	return `${year}-${month}-${day}`
+}
+
+/**
+ * Converte `YYYY-MM-DD` em meia-noite no fuso local.
+ * `new Date('YYYY-MM-DD')` usaria UTC e poderia mudar o dia.
+ */
+export function parseISODate (dateString: string) {
+	const [year, month, day] = dateString.split('-').map(Number)
+	return new Date(year, month - 1, day)
 }
 
 export function formatISODateToBR (dateString: string) {
@@ -20,7 +34,7 @@ export function formatDate (dateString: string | null) {
 		return 'Sem validade'
 	}
 
-	const date = new Date(dateString)
+	const date = parseISODate(dateString)
 	if (Number.isNaN(date.getTime())) {
 		return 'Data inválida'
 	}
@@ -32,8 +46,7 @@ export function isTodayOrFuture (dateString: string) {
 	const today = new Date()
 	today.setHours(0, 0, 0, 0)
 
-	const date = new Date(dateString)
-	date.setHours(0, 0, 0, 0)
+	const date = parseISODate(dateString)
 
 	return date.getTime() >= today.getTime()
 }
@@ -42,8 +55,7 @@ export function isTodayOrPast (dateString: string) {
 	const today = new Date()
 	today.setHours(0, 0, 0, 0)
 
-	const date = new Date(dateString)
-	date.setHours(0, 0, 0, 0)
+	const date = parseISODate(dateString)
 
 	return date.getTime() <= today.getTime()
 }

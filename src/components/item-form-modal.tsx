@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import DateTimePicker, {
-	DateTimePickerEvent,
+	DateTimePickerChangeEvent,
 } from '@react-native-community/datetimepicker'
 import {
 	Modal,
@@ -8,15 +8,15 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Text,
 	Switch,
+	Text,
 	TextInput,
 	View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { categoryLabels } from '../constants/categories'
-import { formatISODateToBR, toISODate } from '../utils/date'
+import { colors, radius, shadows, spacing, typography } from '../constants/theme'
 import {
 	ITEM_CATEGORIES,
 	Item,
@@ -24,6 +24,7 @@ import {
 	ItemInput,
 	SuggestedItem,
 } from '../types/models'
+import { formatISODateToBR, parseISODate, toISODate } from '../utils/date'
 
 interface ItemFormModalProps {
 	visible: boolean
@@ -51,6 +52,7 @@ export function ItemFormModal ({
 	onOpenSuggestions,
 	selectedSuggestion,
 }: ItemFormModalProps) {
+	const insets = useSafeAreaInsets()
 	const [name, setName] = useState('')
 	const [category, setCategory] = useState<ItemCategory>('suprimentos')
 	const [quantityText, setQuantityText] = useState('1')
@@ -105,7 +107,7 @@ export function ItemFormModal ({
 		}
 
 		if (hasExpiration && expirationDate) {
-			const parsedDate = new Date(expirationDate)
+			const parsedDate = parseISODate(expirationDate)
 			if (!Number.isNaN(parsedDate.getTime()) && parsedDate.getTime() < minDate.getTime()) {
 				setExpirationDate(toISODate(minDate))
 			}
@@ -119,6 +121,12 @@ export function ItemFormModal ({
 	const title = useMemo(() => {
 		return editingItem ? 'Editar Item' : 'Cadastrar Item'
 	}, [editingItem])
+
+	const handleStepQuantity = (delta: number) => {
+		const current = parseIntSafe(quantityText)
+		const next = Math.max(1, current + delta)
+		setQuantityText(String(next))
+	}
 
 	const handleSave = async () => {
 		setError('')
@@ -147,7 +155,7 @@ export function ItemFormModal ({
 			return minDate
 		}
 
-		const parsedDate = new Date(expirationDate)
+		const parsedDate = parseISODate(expirationDate)
 		if (Number.isNaN(parsedDate.getTime())) {
 			return minDate
 		}
@@ -160,18 +168,22 @@ export function ItemFormModal ({
 	}, [expirationDate, minDate])
 
 	const handleDateChange = (
-		event: DateTimePickerEvent,
-		selectedDate?: Date,
+		_event: DateTimePickerChangeEvent,
+		selectedDate: Date,
 	) => {
 		if (Platform.OS === 'android') {
 			setShowDatePicker(false)
 		}
 
-		if (event.type !== 'set' || !selectedDate) {
-			return
+		if (selectedDate) {
+			setExpirationDate(toISODate(selectedDate))
 		}
+	}
 
-		setExpirationDate(toISODate(selectedDate))
+	const handleDateDismiss = () => {
+		if (Platform.OS === 'android') {
+			setShowDatePicker(false)
+		}
 	}
 
 	const displayedExpirationDate = useMemo(() => {
@@ -185,107 +197,233 @@ export function ItemFormModal ({
 			onRequestClose={onClose}
 			statusBarTranslucent
 		>
-			<SafeAreaView style={[styles.container, { paddingTop: 16, paddingBottom: 12 }]}>
-				<Text style={styles.title}>{title}</Text>
-				<ScrollView>
-					<Pressable onPress={onOpenSuggestions} style={styles.suggestionButton}>
-						<Text style={styles.suggestionButtonText}>Sugerir Itens</Text>
+			<SafeAreaView
+				style={[
+					styles.container,
+					{
+						paddingTop: insets.top + spacing.sm,
+						paddingBottom: Math.max(insets.bottom, spacing.md),
+					},
+				]}
+				edges={['left', 'right']}
+			>
+				<View style={styles.modalHeader}>
+					<View>
+						<Text style={styles.title}>{title}</Text>
+						<Text style={styles.subtitle}>
+							{editingItem
+								? 'Atualize os dados e validade do suprimento'
+								: 'Adicione um novo item à sua mochila'}
+						</Text>
+					</View>
+					<Pressable
+						onPress={onClose}
+						hitSlop={8}
+						style={({ pressed }) => [
+							styles.closeIconButton,
+							pressed && { opacity: 0.75 },
+						]}
+					>
+						<Text style={styles.closeIconText}>✕</Text>
+					</Pressable>
+				</View>
+
+				<ScrollView
+					style={styles.scrollArea}
+					contentContainerStyle={styles.scrollContent}
+					keyboardShouldPersistTaps='handled'
+				>
+					<Pressable
+						onPress={onOpenSuggestions}
+						style={({ pressed }) => [
+							styles.suggestionBanner,
+							pressed && { opacity: 0.85 },
+						]}
+					>
+						<View style={styles.suggestionTextWrap}>
+							<Text style={styles.suggestionBannerTitle}>
+								Catálogo de sugestões
+							</Text>
+							<Text style={styles.suggestionBannerSubtitle}>
+								Escolha itens essenciais prontos para preencher
+							</Text>
+						</View>
+						<View style={styles.suggestionBadge}>
+							<Text style={styles.suggestionButtonText}>Sugerir Itens</Text>
+						</View>
 					</Pressable>
 
-					<Text style={styles.label}>Nome do item</Text>
-					<TextInput
-						value={name}
-						onChangeText={setName}
-						placeholder='Ex.: Água'
-						placeholderTextColor='#cbd5e1'
-						style={styles.input}
-					/>
+					<View style={styles.fieldGroup}>
+						<Text style={styles.label}>NOME DO ITEM</Text>
+						<TextInput
+							value={name}
+							onChangeText={setName}
+							placeholder='Ex.: Água mineral (2L), Lanterna...'
+							placeholderTextColor={colors.text.muted}
+							style={styles.input}
+						/>
+					</View>
 
-					<Text style={styles.label}>Categoria</Text>
-					<View style={styles.categoryWrap}>
-						{ITEM_CATEGORIES.map((itemCategory) => (
+					<View style={styles.fieldGroup}>
+						<Text style={styles.label}>CATEGORIA</Text>
+						<View style={styles.categoryWrap}>
+							{ITEM_CATEGORIES.map((itemCategory) => {
+								const isActive = category === itemCategory
+								return (
+									<Pressable
+										key={itemCategory}
+										onPress={() => setCategory(itemCategory)}
+										style={[
+											styles.categoryButton,
+											isActive && styles.categoryButtonActive,
+										]}
+									>
+										<Text
+											style={[
+												styles.categoryText,
+												isActive && styles.categoryTextActive,
+											]}
+										>
+											{categoryLabels[itemCategory]}
+										</Text>
+									</Pressable>
+								)
+							})}
+						</View>
+					</View>
+
+					<View style={styles.fieldGroup}>
+						<Text style={styles.label}>QUANTIDADE</Text>
+						<View style={styles.quantityRow}>
 							<Pressable
-								key={itemCategory}
-								onPress={() => setCategory(itemCategory)}
-								style={[
-									styles.categoryButton,
-									category === itemCategory && styles.categoryButtonActive,
+								onPress={() => handleStepQuantity(-1)}
+								style={({ pressed }) => [
+									styles.stepperButton,
+									pressed && { opacity: 0.75 },
 								]}
 							>
-								<Text style={styles.categoryText}>
-									{categoryLabels[itemCategory]}
-								</Text>
+								<Text style={styles.stepperButtonText}>−</Text>
 							</Pressable>
-						))}
-					</View>
-
-					<Text style={styles.label}>Quantidade</Text>
-					<TextInput
-						value={quantityText}
-						onChangeText={setQuantityText}
-						keyboardType='numeric'
-						style={styles.input}
-					/>
-
-					<View style={styles.switchRow}>
-						<Text style={styles.label}>Possui validade?</Text>
-						<Switch value={hasExpiration} onValueChange={setHasExpiration} />
-					</View>
-
-					{hasExpiration && (
-						<>
-							<Text style={styles.label}>Data de validade</Text>
+							<TextInput
+								value={quantityText}
+								onChangeText={setQuantityText}
+								keyboardType='numeric'
+								style={styles.quantityInput}
+							/>
 							<Pressable
-								onPress={() => setShowDatePicker(true)}
-								style={styles.dateButton}
+								onPress={() => handleStepQuantity(1)}
+								style={({ pressed }) => [
+									styles.stepperButton,
+									pressed && { opacity: 0.75 },
+								]}
 							>
-								<Text style={styles.dateButtonText}>{displayedExpirationDate}</Text>
+								<Text style={styles.stepperButtonText}>+</Text>
 							</Pressable>
+						</View>
+					</View>
 
-							{showDatePicker ? (
-								Platform.OS === 'ios' ? (
-									<View style={styles.datePickerWrap}>
+					<View style={styles.expirationCard}>
+						<Pressable
+							onPress={() => setHasExpiration((prev) => !prev)}
+							style={styles.switchRow}
+						>
+							<View style={styles.switchTextWrap}>
+								<Text style={styles.switchTitle}>Possui validade?</Text>
+								<Text style={styles.switchHint}>
+									Ative para receber alertas antes de vencer
+								</Text>
+							</View>
+							<Switch
+								value={hasExpiration}
+								onValueChange={setHasExpiration}
+								trackColor={{
+									false: colors.bg.elevated,
+									true: colors.primary.default,
+								}}
+								thumbColor={
+									hasExpiration ? colors.text.inverse : colors.text.primary
+								}
+							/>
+						</Pressable>
+
+						{hasExpiration && (
+							<View style={styles.dateSection}>
+								<Text style={styles.label}>DATA DE VALIDADE</Text>
+								<Pressable
+									onPress={() => setShowDatePicker(true)}
+									style={({ pressed }) => [
+										styles.dateButton,
+										pressed && { opacity: 0.85 },
+									]}
+								>
+									<Text style={styles.dateButtonText}>
+										{displayedExpirationDate}
+									</Text>
+									<Text style={styles.dateButtonAction}>Alterar data</Text>
+								</Pressable>
+
+								{showDatePicker ? (
+									Platform.OS === 'ios' ? (
+										<View style={styles.datePickerWrap}>
+											<DateTimePicker
+												value={selectedExpirationDate}
+												mode='date'
+												display='default'
+												onValueChange={handleDateChange}
+												onDismiss={handleDateDismiss}
+												minimumDate={minDate}
+												themeVariant='dark'
+											/>
+											<Pressable
+												onPress={() => setShowDatePicker(false)}
+												style={styles.pickerDoneButton}
+											>
+												<Text style={styles.pickerDoneText}>Concluir</Text>
+											</Pressable>
+										</View>
+									) : (
 										<DateTimePicker
 											value={selectedExpirationDate}
 											mode='date'
 											display='default'
-											onChange={handleDateChange}
+											onValueChange={handleDateChange}
+											onDismiss={handleDateDismiss}
 											minimumDate={minDate}
 										/>
-										<Pressable
-											onPress={() => setShowDatePicker(false)}
-											style={styles.pickerDoneButton}
-										>
-											<Text style={styles.pickerDoneText}>Concluir</Text>
-										</Pressable>
-									</View>
-								) : (
-									<DateTimePicker
-										value={selectedExpirationDate}
-										mode='date'
-										display='default'
-										onChange={handleDateChange}
-										minimumDate={minDate}
-									/>
-								)
-							) : null}
-						</>
-					)}
+									)
+								) : null}
+							</View>
+						)}
+					</View>
 
-					{error ? <Text style={styles.errorText}>{error}</Text> : null}
+					{error ? (
+						<View style={styles.errorBox}>
+							<Text style={styles.errorText}>{error}</Text>
+						</View>
+					) : null}
 				</ScrollView>
 
 				<View style={styles.footer}>
-					<Pressable onPress={onClose} style={styles.secondaryButton}>
+					<Pressable
+						onPress={onClose}
+						style={({ pressed }) => [
+							styles.secondaryButton,
+							pressed && { opacity: 0.8 },
+						]}
+					>
 						<Text style={styles.secondaryText}>Cancelar</Text>
 					</Pressable>
 					<Pressable
 						onPress={handleSave}
 						disabled={isSaving}
-						style={styles.primaryButton}
+						style={({ pressed }) => [
+							styles.primaryButton,
+							pressed && styles.primaryButtonPressed,
+							isSaving && { opacity: 0.6 },
+						]}
 					>
 						<Text style={styles.primaryText}>
-							{isSaving ? 'Salvando...' : 'Salvar'}
+							{isSaving ? 'Salvando...' : 'Salvar Item'}
 						</Text>
 					</Pressable>
 				</View>
@@ -297,131 +435,293 @@ export function ItemFormModal ({
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		backgroundColor: '#111827',
-		paddingHorizontal: 16,
+		backgroundColor: colors.bg.base,
+	},
+	modalHeader: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.md,
+		backgroundColor: colors.bg.surface,
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border.default,
 	},
 	title: {
-		fontSize: 22,
-		fontWeight: '800',
-		color: '#f8fafc',
-		marginBottom: 12,
+		fontSize: typography.xl,
+		fontWeight: '700',
+		color: colors.text.primary,
+	},
+	subtitle: {
+		fontSize: typography.xs,
+		color: colors.text.secondary,
+		marginTop: 2,
+	},
+	closeIconButton: {
+		width: 36,
+		height: 36,
+		borderRadius: radius.full,
+		backgroundColor: colors.bg.elevated,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	closeIconText: {
+		fontSize: typography.sm,
+		fontWeight: '700',
+		color: colors.text.primary,
+	},
+	scrollArea: {
+		flex: 1,
+	},
+	scrollContent: {
+		paddingHorizontal: spacing.lg,
+		paddingTop: spacing.lg,
+		paddingBottom: spacing.xl,
+		gap: spacing.xl,
+	},
+	suggestionBanner: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		backgroundColor: colors.primary.subtle,
+		borderWidth: 1,
+		borderColor: colors.border.accent,
+		borderRadius: radius.lg,
+		padding: spacing.lg,
+		gap: spacing.md,
+	},
+	suggestionTextWrap: {
+		flex: 1,
+	},
+	suggestionBannerTitle: {
+		fontSize: typography.sm,
+		fontWeight: '700',
+		color: colors.primary.text,
+	},
+	suggestionBannerSubtitle: {
+		fontSize: typography.xs,
+		color: colors.text.secondary,
+		marginTop: 2,
+	},
+	suggestionBadge: {
+		backgroundColor: colors.bg.surface,
+		borderWidth: 1,
+		borderColor: colors.border.accent,
+		paddingHorizontal: spacing.md,
+		paddingVertical: spacing.sm,
+		borderRadius: radius.full,
+	},
+	suggestionButtonText: {
+		color: colors.primary.text,
+		fontSize: typography.xs,
+		fontWeight: '700',
+	},
+	fieldGroup: {
+		gap: spacing.sm,
 	},
 	label: {
-		fontSize: 14,
+		fontSize: typography.xs,
 		fontWeight: '600',
-		color: '#e5e7eb',
-		marginBottom: 8,
-		marginTop: 10,
+		color: colors.text.secondary,
+		letterSpacing: 0.6,
 	},
 	input: {
 		borderWidth: 1,
-		borderRadius: 12,
-		paddingHorizontal: 12,
-		paddingVertical: 10,
-		borderColor: '#374151',
-		backgroundColor: '#1f2937',
-		color: '#f9fafb',
+		borderRadius: radius.md,
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.md,
+		minHeight: 48,
+		borderColor: colors.border.default,
+		backgroundColor: colors.bg.surface,
+		color: colors.text.primary,
+		fontSize: typography.base,
 	},
 	categoryWrap: {
-		flexDirection: 'column',
+		flexDirection: 'row',
 		flexWrap: 'wrap',
-		gap: 8,
+		gap: spacing.sm,
 	},
 	categoryButton: {
-		paddingVertical: 8,
-		paddingHorizontal: 10,
-		borderRadius: 999,
-		backgroundColor: '#1f2937',
+		paddingVertical: spacing.sm + 2,
+		paddingHorizontal: spacing.lg,
+		borderRadius: radius.full,
+		backgroundColor: colors.bg.surface,
 		borderWidth: 1,
-		borderColor: '#374151',
+		borderColor: colors.border.default,
 	},
 	categoryButtonActive: {
-		backgroundColor: '#84cc16',
-		borderColor: '#84cc16',
+		backgroundColor: colors.primary.default,
+		borderColor: colors.primary.default,
 	},
 	categoryText: {
-		fontSize: 12,
+		fontSize: typography.sm,
+		fontWeight: '500',
+		color: colors.text.primary,
+	},
+	categoryTextActive: {
+		color: colors.text.inverse,
+		fontWeight: '700',
+	},
+	quantityRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: spacing.sm,
+	},
+	stepperButton: {
+		width: 48,
+		height: 48,
+		borderRadius: radius.md,
+		backgroundColor: colors.bg.surface,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	stepperButtonText: {
+		fontSize: typography.xl,
 		fontWeight: '600',
-		color: '#f9fafb',
+		color: colors.text.primary,
+	},
+	quantityInput: {
+		flex: 1,
+		height: 48,
+		borderWidth: 1,
+		borderRadius: radius.md,
+		paddingHorizontal: spacing.lg,
+		borderColor: colors.border.default,
+		backgroundColor: colors.bg.surface,
+		color: colors.text.primary,
+		fontSize: typography.lg,
+		fontWeight: '700',
+		textAlign: 'center',
+	},
+	expirationCard: {
+		backgroundColor: colors.bg.surface,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.lg,
+		padding: spacing.lg,
+		gap: spacing.lg,
 	},
 	switchRow: {
 		flexDirection: 'row',
 		justifyContent: 'space-between',
 		alignItems: 'center',
+		gap: spacing.md,
 	},
-	errorText: {
-		color: '#fca5a5',
+	switchTextWrap: {
+		flex: 1,
+	},
+	switchTitle: {
+		fontSize: typography.base,
 		fontWeight: '600',
-		marginTop: 8,
+		color: colors.text.primary,
 	},
-	footer: {
-		flexDirection: 'row',
-		justifyContent: 'space-between',
-		paddingTop: 12,
+	switchHint: {
+		fontSize: typography.xs,
+		color: colors.text.secondary,
+		marginTop: 2,
 	},
-	primaryButton: {
-		backgroundColor: '#84cc16',
-		borderRadius: 999,
-		paddingHorizontal: 18,
-		paddingVertical: 12,
-	},
-	primaryText: {
-		color: '#111827',
-		fontWeight: '700',
-	},
-	secondaryButton: {
-		borderWidth: 1,
-		borderColor: '#374151',
-		borderRadius: 999,
-		paddingHorizontal: 18,
-		paddingVertical: 12,
-		backgroundColor: '#1f2937',
-	},
-	secondaryText: {
-		fontWeight: '700',
-		color: '#e5e7eb',
-	},
-	suggestionButton: {
-		backgroundColor: '#3d80df',
-		padding: 10,
-		borderRadius: 999,
-		borderWidth: 1,
-		borderColor: '#374151',
-		alignSelf: 'flex-start',
-	},
-	suggestionButtonText: {
-		color: '#f9fafb',
-		fontWeight: '700',
+	dateSection: {
+		paddingTop: spacing.md,
+		borderTopWidth: 1,
+		borderTopColor: colors.border.default,
+		gap: spacing.sm,
 	},
 	dateButton: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
 		borderWidth: 1,
-		borderColor: '#374151',
-		backgroundColor: '#1f2937',
-		borderRadius: 12,
-		paddingHorizontal: 12,
-		paddingVertical: 12,
+		borderColor: colors.border.default,
+		backgroundColor: colors.bg.base,
+		borderRadius: radius.md,
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.md,
+		minHeight: 48,
 	},
 	dateButtonText: {
-		color: '#f9fafb',
+		color: colors.text.primary,
+		fontSize: typography.base,
+		fontWeight: '600',
+	},
+	dateButtonAction: {
+		color: colors.primary.text,
+		fontSize: typography.xs,
 		fontWeight: '600',
 	},
 	datePickerWrap: {
-		marginTop: 8,
-		backgroundColor: '#1f2937',
+		marginTop: spacing.xs,
+		backgroundColor: colors.bg.base,
 		borderWidth: 1,
-		borderColor: '#374151',
-		borderRadius: 12,
+		borderColor: colors.border.default,
+		borderRadius: radius.md,
 		overflow: 'hidden',
-		paddingVertical: 6,
-		paddingHorizontal: 4,
+		paddingVertical: spacing.sm,
+		paddingHorizontal: spacing.xs,
 	},
 	pickerDoneButton: {
 		alignSelf: 'flex-end',
-		paddingHorizontal: 12,
-		paddingVertical: 8,
+		paddingHorizontal: spacing.md,
+		paddingVertical: spacing.sm,
 	},
 	pickerDoneText: {
-		color: '#1d4ed8',
+		color: colors.primary.text,
+		fontSize: typography.sm,
+		fontWeight: '700',
+	},
+	errorBox: {
+		backgroundColor: colors.danger.bg,
+		borderWidth: 1,
+		borderColor: colors.danger.border,
+		borderRadius: radius.md,
+		padding: spacing.md,
+	},
+	errorText: {
+		color: colors.danger.text,
+		fontSize: typography.sm,
+		fontWeight: '600',
+	},
+	footer: {
+		flexDirection: 'row',
+		gap: spacing.md,
+		paddingHorizontal: spacing.lg,
+		paddingTop: spacing.md,
+		borderTopWidth: 1,
+		borderTopColor: colors.border.default,
+		backgroundColor: colors.bg.surface,
+	},
+	secondaryButton: {
+		minHeight: 48,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.full,
+		paddingHorizontal: spacing.xl,
+		backgroundColor: colors.bg.elevated,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	secondaryText: {
+		fontSize: typography.base,
+		fontWeight: '600',
+		color: colors.text.primary,
+	},
+	primaryButton: {
+		flex: 1,
+		minHeight: 48,
+		backgroundColor: colors.primary.default,
+		borderRadius: radius.full,
+		paddingHorizontal: spacing.xl,
+		alignItems: 'center',
+		justifyContent: 'center',
+		...shadows.sm,
+	},
+	primaryButtonPressed: {
+		backgroundColor: colors.primary.pressed,
+	},
+	primaryText: {
+		color: colors.text.inverse,
+		fontSize: typography.base,
 		fontWeight: '700',
 	},
 })
