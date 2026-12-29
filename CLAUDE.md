@@ -25,12 +25,15 @@ eas build -p android --profile preview   # APK para instalação direta
 Fluxo: `screens`/`components` → `services` → `db`.
 
 - `App.tsx`: configura o handler de notificações, registra a background task e monta a `HomeScreen`.
-- `src/screens/home-screen.tsx`: única tela. Concentra o estado (`useState`) e abre os modais. Não há biblioteca de navegação nem de estado global.
-- `src/components/`: card do item, modal de formulário e modal de sugestões. Recebem dados e callbacks por props.
+- `src/screens/home-screen.tsx`: única tela. Concentra o estado (`useState`), alterna as abas Início e Mochila e abre os modais. Não há biblioteca de navegação nem de estado global.
+- `src/components/`: abas (`dashboard-tab`, `bag-tab`), barra inferior, card do item, modais de formulário e de sugestões e peças reutilizáveis (`filter-chip`, `search-input`, `progress-ring`). Recebem dados e callbacks por props.
+- `src/components/icon.tsx`: único ponto de uso de `@expo/vector-icons`, que o Expo pretende descontinuar. Use `Icon` em vez de importar a biblioteca.
+- `src/hooks/use-theme.ts`: cores do tema ativo, claro ou escuro.
 - `src/services/items-service.ts`: CRUD, validação e resumo. Todo SQL fora das migrations fica aqui.
-- `src/services/notification-service.ts` e `notification-task.ts`: permissões, avisos e verificação das 09:00.
+- `src/services/notification-service.ts` e `notification-task.ts`: permissões, avisos agendados no sistema e verificação das 09:00.
 - `src/db/`: conexão única via `getDatabase()`, que aplica as migrations; schema e seed das sugestões.
 - `src/utils/item-status.ts`: regras de vencimento. Use estas funções em vez de recalcular na UI.
+- `src/utils/readiness.ts`: percentual "pronta" do painel.
 
 Padrões a seguir:
 
@@ -50,7 +53,10 @@ Nunca altere uma migration já publicada, nem o array `suggestedSeed`, que é us
 - Item único por `nome + categoria`: cadastrar um existente atualiza quantidade e validade, sem duplicar.
 - Um item vence somente após o fim do dia da validade.
 - Um item está "vencendo" quando faltam até **7 dias** de calendário (`EXPIRING_SOON_DAYS`, em `src/utils/item-status.ts`). O prazo é único para resumo, filtro, notificações e badge; use `isExpiringSoon(item)` sem repetir o número.
-- A verificação das 09:00 roda no máximo uma vez por dia (chave no AsyncStorage). A da abertura do app sempre roda e não grava essa chave. A background task é acordada pelo sistema a cada 15 min ou mais, então o horário não é exato.
+- O percentual "pronta" é a cobertura por categoria: cada uma das cinco vale 20%, multiplicados pela parte dos itens dela que não venceu. Item vencido e categoria vazia não somam nada; o resultado é arredondado para baixo.
+- `syncScheduledAlerts` agenda avisos no sistema para as 09:00 do dia em que o item entra no prazo de 7 dias e do dia seguinte à validade. A agenda (até 30 datas) é refeita sempre que `loadItems()` roda; por isso, chame-o após qualquer gravação.
+- A verificação das 09:00 roda no máximo uma vez por dia (chave no AsyncStorage). A da abertura do app sempre roda e não grava essa chave. A background task é acordada pelo sistema a cada 15 min ou mais, então o horário não é exato. Ela não notifica nos dias com aviso agendado e, sem permissão, não grava a chave.
+- Um item vencido só pode ser salvo com uma nova validade. O formulário não ajusta a data sozinho.
 
 ### Cuidado com datas
 
@@ -72,14 +78,15 @@ Use `parseISODate` e `toISODate` (`src/utils/date.ts`) para converter a validade
 
 ## UI
 
-- Tema escuro único. Use os tokens de `src/constants/theme.ts` (`colors`, `spacing`, `typography`, `radius`, `shadows`); não escreva cores literais nos componentes.
-- Estilos em `StyleSheet.create` no fim do arquivo; inline só para valores dinâmicos.
+- Temas claro e escuro, conforme o aparelho. Obtenha as cores com `useTheme()` e use os demais tokens de `src/constants/theme.ts` (`spacing`, `typography`, `radius`, `shadows`). Toda cor nova entra em `lightColors` e `darkColors`; não escreva cores literais nos componentes.
+- Verde (`brand`) indica marca e seleção; terracota (`action`), a ação principal.
+- Estilos em `createStyles(colors)`, com `StyleSheet.create`, no fim do arquivo e memorizados com `useMemo`; inline só para valores dinâmicos.
 - Use `Pressable` com feedback de `pressed` e área de toque de pelo menos 40px (ou `hitSlop`).
 - `FlatList` com `keyExtractor` estável para listas; `ScrollView` só para conteúdo curto.
 - Safe area sempre por `react-native-safe-area-context`, inclusive dentro de modais.
 - Um modal aberto a partir de outro deve ser renderizado dentro dele, nunca como irmão: no iOS, o segundo só abriria após o primeiro fechar.
 - Use `Platform` apenas onde o comportamento diverge, como no date picker.
-- Inclua `accessibilityRole` e `accessibilityLabel` em elementos interativos novos, sobretudo botões só com ícone. O código atual ainda não os tem.
+- Inclua `accessibilityRole` e `accessibilityLabel` em elementos interativos novos, sobretudo botões só com ícone.
 
 ## Documentação de referência
 
