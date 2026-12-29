@@ -77,6 +77,7 @@ Use `parseISODate` e `toISODate` (`src/utils/date.ts`) para converter a validade
 - Use `Pressable` com feedback de `pressed` e área de toque de pelo menos 40px (ou `hitSlop`).
 - `FlatList` com `keyExtractor` estável para listas; `ScrollView` só para conteúdo curto.
 - Safe area sempre por `react-native-safe-area-context`, inclusive dentro de modais.
+- Um modal aberto a partir de outro deve ser renderizado dentro dele, nunca como irmão: no iOS, o segundo só abriria após o primeiro fechar.
 - Use `Platform` apenas onde o comportamento diverge, como no date picker.
 - Inclua `accessibilityRole` e `accessibilityLabel` em elementos interativos novos, sobretudo botões só com ícone. O código atual ainda não os tem.
 

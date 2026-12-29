@@ -15,7 +15,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ItemCard } from '../components/item-card'
 import { ItemFormModal } from '../components/item-form-modal'
-import { SuggestionModal } from '../components/suggestion-modal'
 import { colors, radius, shadows, spacing, typography } from '../constants/theme'
 import {
 	buildSummary,
@@ -29,18 +28,14 @@ import {
 	isNotificationRuntimeSupported,
 	shouldShowNotificationPermissionGuidance,
 } from '../services/notification-service'
-import { Item, ItemInput, SuggestedItem } from '../types/models'
+import { Item, ItemInput } from '../types/models'
 import { isExpired, isExpiringSoon } from '../utils/item-status'
 
 export function HomeScreen () {
 	const insets = useSafeAreaInsets()
 	const [items, setItems] = useState<Item[]>([])
 	const [isFormVisible, setIsFormVisible] = useState(false)
-	const [isSuggestionVisible, setIsSuggestionVisible] = useState(false)
 	const [editingItem, setEditingItem] = useState<Item | null>(null)
-	const [selectedSuggestion, setSelectedSuggestion] = useState<SuggestedItem | null>(
-		null,
-	)
 	const [showOnlyAttentionItems, setShowOnlyAttentionItems] = useState(false)
 	const [nameFilter, setNameFilter] = useState('')
 
@@ -100,7 +95,6 @@ export function HomeScreen () {
 
 	const handleOpenCreate = () => {
 		setEditingItem(null)
-		setSelectedSuggestion(null)
 		setIsFormVisible(true)
 	}
 
@@ -116,7 +110,6 @@ export function HomeScreen () {
 
 	const handleEdit = (item: Item) => {
 		setEditingItem(item)
-		setSelectedSuggestion(null)
 		setIsFormVisible(true)
 	}
 
@@ -328,15 +321,7 @@ export function HomeScreen () {
 				visible={isFormVisible}
 				editingItem={editingItem}
 				onClose={() => setIsFormVisible(false)}
-				onOpenSuggestions={() => setIsSuggestionVisible(true)}
 				onSave={handleSave}
-				selectedSuggestion={selectedSuggestion}
-			/>
-
-			<SuggestionModal
-				visible={isSuggestionVisible}
-				onClose={() => setIsSuggestionVisible(false)}
-				onSelect={(item) => setSelectedSuggestion(item)}
 			/>
 		</SafeAreaView>
 	)

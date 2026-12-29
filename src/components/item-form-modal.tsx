@@ -25,14 +25,13 @@ import {
 	SuggestedItem,
 } from '../types/models'
 import { formatISODateToBR, parseISODate, toISODate } from '../utils/date'
+import { SuggestionModal } from './suggestion-modal'
 
 interface ItemFormModalProps {
 	visible: boolean
 	editingItem: Item | null
 	onClose: () => void
 	onSave: (input: ItemInput) => Promise<void>
-	onOpenSuggestions: () => void
-	selectedSuggestion: SuggestedItem | null
 }
 
 function parseIntSafe (value: string) {
@@ -49,8 +48,6 @@ export function ItemFormModal ({
 	editingItem,
 	onClose,
 	onSave,
-	onOpenSuggestions,
-	selectedSuggestion,
 }: ItemFormModalProps) {
 	const insets = useSafeAreaInsets()
 	const [name, setName] = useState('')
@@ -61,6 +58,7 @@ export function ItemFormModal ({
 	const [showDatePicker, setShowDatePicker] = useState(false)
 	const [error, setError] = useState('')
 	const [isSaving, setIsSaving] = useState(false)
+	const [isSuggestionVisible, setIsSuggestionVisible] = useState(false)
 	const minDate = useMemo(() => {
 		const now = new Date()
 		now.setHours(0, 0, 0, 0)
@@ -93,15 +91,6 @@ export function ItemFormModal ({
 	}, [visible, editingItem])
 
 	useEffect(() => {
-		if (!selectedSuggestion || !visible || editingItem) {
-			return
-		}
-
-		setName(selectedSuggestion.name)
-		setCategory(selectedSuggestion.category)
-	}, [selectedSuggestion, visible, editingItem])
-
-	useEffect(() => {
 		if (hasExpiration && !expirationDate) {
 			setExpirationDate(toISODate(new Date()))
 		}
@@ -121,6 +110,11 @@ export function ItemFormModal ({
 	const title = useMemo(() => {
 		return editingItem ? 'Editar Item' : 'Cadastrar Item'
 	}, [editingItem])
+
+	const handleSelectSuggestion = (suggestion: SuggestedItem) => {
+		setName(suggestion.name)
+		setCategory(suggestion.category)
+	}
 
 	const handleStepQuantity = (delta: number) => {
 		const current = parseIntSafe(quantityText)
@@ -233,25 +227,27 @@ export function ItemFormModal ({
 					contentContainerStyle={styles.scrollContent}
 					keyboardShouldPersistTaps='handled'
 				>
-					<Pressable
-						onPress={onOpenSuggestions}
-						style={({ pressed }) => [
-							styles.suggestionBanner,
-							pressed && { opacity: 0.85 },
-						]}
-					>
-						<View style={styles.suggestionTextWrap}>
-							<Text style={styles.suggestionBannerTitle}>
-								Catálogo de sugestões
-							</Text>
-							<Text style={styles.suggestionBannerSubtitle}>
-								Escolha itens essenciais prontos para preencher
-							</Text>
-						</View>
-						<View style={styles.suggestionBadge}>
-							<Text style={styles.suggestionButtonText}>Sugerir Itens</Text>
-						</View>
-					</Pressable>
+					{!editingItem && (
+						<Pressable
+							onPress={() => setIsSuggestionVisible(true)}
+							style={({ pressed }) => [
+								styles.suggestionBanner,
+								pressed && { opacity: 0.85 },
+							]}
+						>
+							<View style={styles.suggestionTextWrap}>
+								<Text style={styles.suggestionBannerTitle}>
+									Catálogo de sugestões
+								</Text>
+								<Text style={styles.suggestionBannerSubtitle}>
+									Escolha itens essenciais prontos para preencher
+								</Text>
+							</View>
+							<View style={styles.suggestionBadge}>
+								<Text style={styles.suggestionButtonText}>Sugerir Itens</Text>
+							</View>
+						</Pressable>
+					)}
 
 					<View style={styles.fieldGroup}>
 						<Text style={styles.label}>NOME DO ITEM</Text>
@@ -428,6 +424,13 @@ export function ItemFormModal ({
 					</Pressable>
 				</View>
 			</SafeAreaView>
+
+			{/* Dentro do Modal: como irmão, o iOS só o abriria após fechar este */}
+			<SuggestionModal
+				visible={isSuggestionVisible}
+				onClose={() => setIsSuggestionVisible(false)}
+				onSelect={handleSelectSuggestion}
+			/>
 		</Modal>
 	)
 }
