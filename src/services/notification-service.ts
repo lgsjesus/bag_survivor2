@@ -41,7 +41,7 @@ export async function shouldShowNotificationPermissionGuidance () {
 
 function countAttentionItems (items: Item[]) {
 	const expiredCount = items.filter((item) => isExpired(item)).length
-	const expiringSoonCount = items.filter((item) => isExpiringSoon(item, 7)).length
+	const expiringSoonCount = items.filter((item) => isExpiringSoon(item)).length
 
 	return {
 		expiredCount,

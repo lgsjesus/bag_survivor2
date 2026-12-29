@@ -6,21 +6,11 @@
     "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#111827"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true,
-      "infoPlist": {
-        "UIBackgroundModes": [
-          "fetch"
-        ]
-      }
+      "supportsTablet": true
     },
     "android": {
       "package": "com.bagsurvivor2.app",
@@ -32,6 +22,7 @@
     "plugins": [
       "expo-sqlite",
       "expo-notifications",
+      "expo-background-task",
       "@react-native-community/datetimepicker"
     ],
     "extra": {

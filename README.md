@@ -1,108 +1,132 @@
 # Bag Survivor 2
 
-Aplicativo React Native (Expo) para gestão de itens de mochila de sobrevivência,
-com armazenamento local SQLite, sugestões por seed de PDF e alertas locais.
-
-## Funcionalidades MVP
-
-- Tela inicial com resumo (`total`, `vencendo`, `vencidos`)
-- Estado vazio com CTA de cadastro
-- Cadastro e edição de itens com validações
-- Exclusão de itens
-- Cadastro por sugestão com busca (`suggested_items`)
-- Regras para evitar duplicata (atualiza item existente por `nome + categoria`)
-- Seed local de sugestões baseada no PDF
-- Verificação diária às 09:00 de vencimento e notificação local
-- Validação na abertura fria do app com aviso imediato quando houver itens críticos
-
-## Requisitos
-
-- Node.js 20+
-- Expo CLI (opcional, via `npx`)
-
-
-## Como executar
-
-```bash
-npm install
-npm start
-```
-
-Para abrir no Android/iOS use o menu do Expo (`a` / `i`) ou Expo Go.
+Aplicativo React Native (Expo) para gestão de itens de mochila de sobrevivência e emergência, com armazenamento local SQLite, sugestões por seed de catálogo oficial da Defesa Civil e alertas locais de validade.
 
 ---
 
-## Como gerar APK/IPA localmente (EAS Build)
+## Funcionalidades Principais
 
-Para instalar o app diretamente no seu celular (APK Android ou IPA iOS), use o EAS Build:
+- **Painel de Controle e Resumo:** Métricas em tempo real (`Total`, `Vencendo em 7 dias`, `Vencidos`) com atalho direto para filtragem de itens críticos.
+- **Design System Moderno (Refactoring UI):**
+  - Tema escuro de alto contraste baseado em escala *Slate* e realces em *Lime*.
+  - Hierarquia visual nítida (rótulos secundários em caixa alta de tamanho reduzido, dados destacados).
+  - Indicadores semânticos de validade com cores dessaturadas, bordas laterais e *dots* de status.
+  - Áreas de toque confortáveis (mínimo de 40–48px) e feedback visual nos botões.
+- **Cadastro e Edição Inteligente:**
+  - Stepper interativo (`−` / `+`) para controle de quantidade.
+  - Seleção por chips de categorias.
+  - Seletor nativo de data com suporte a itens perecíveis e não perecíveis.
+- **Catálogo de Sugestões:**
+  - Busca rápida e filtro por categoria com base em recomendações oficiais de emergência.
+- **Detecção de Duplicatas:**
+  - Ao cadastrar um item existente (`nome + categoria`), o app oferece atualização mantendo integridade.
+- **Notificações e Rotinas em Segundo Plano:**
+  - Verificação diária agendada às 09:00 para conferência de validades.
+  - Alerta na inicialização do app quando houver itens críticos ou vencidos.
 
-### 1. Instale o EAS CLI
+---
+
+## Requisitos
+
+- **Node.js:** `>= 22.13.0` (consulte [.nvmrc](file:///.nvmrc))
+- **Expo SDK:** `~58.0.25`
+- **TypeScript:** `~6.0.3`
+
+---
+
+## Como Executar
+
 ```bash
-npm install -g eas-cli
+# 1. Instalar dependências
+npm install
+
+# 2. Iniciar o servidor Expo
+npm start
+
+# 3. Executar checagem de tipos TypeScript
+npm run typecheck
 ```
 
-### 2. Faça login na sua conta Expo
+Para abrir no Android ou iOS, use o Expo Go ou pressione as teclas `a` (Android) / `i` (iOS) no terminal.
+
+---
+
+## Como Gerar Build Local / APK (EAS Build)
+
+Para testar notificações locais completas e background tasks sem limitações do Expo Go:
+
+### 1. Instalar o EAS CLI e logar
 ```bash
+npm install -g eas-cli
 eas login
 ```
 
-### 3. Configure o projeto para EAS (executar uma vez)
+### 2. Configurar o projeto
 ```bash
 eas build:configure
 ```
 
-### 4. Gere o build para Android (APK ou AAB)
+### 3. Gerar APK Android para instalação direta
 ```bash
 eas build -p android --profile preview
 ```
-> O link para baixar o APK será exibido ao final do processo.
 
-### 5. Instale o APK no seu celular
-- Baixe o arquivo gerado pelo link do EAS.
-- Transfira para o celular e instale (habilite "fontes desconhecidas" se necessário).
-
-### Para iOS (IPA)
-Necessário conta Apple Developer. Use:
+### 4. Build de Desenvolvimento Local (Dev Client)
 ```bash
-eas build -p ios --profile preview
-```
-O IPA pode ser distribuído via TestFlight.
-
----
-
-## Notificações no Expo Go
-
-`expo-notifications` não tem suporte completo no Expo Go. Para testar permissões,
-agendamento diário e comportamento real de notificações locais, use um
-**development build** ou o APK gerado pelo EAS.
-
-Fluxo recomendado para dev client:
-
-```bash
-npm install
 npx expo prebuild
 npx expo run:android
-```
-
-Depois inicie o bundler para o dev client:
-
-```bash
 npx expo start --dev-client
 ```
 
-## Regras de notificação
+---
 
-- Às 09:00 (horário local), o app tenta validar itens vencidos/vencendo e enviar aviso local.
-- A execução da regra das 09:00 é persistida 1x por dia para evitar repetição no mesmo dia.
-- Ao abrir o app (abertura fria), o app valida novamente itens críticos e avisa se necessário.
-- A validação de abertura não grava execução no banco/storage.
-- Em iOS, a execução em background depende das políticas do sistema e pode não ocorrer exatamente às 09:00.
+## Estrutura do Projeto
 
-## Estrutura principal
+```
+bag_survivor2/
+├── .agents/                               # Documentação de agentes, regras e skills
+│   ├── docs/                              # Especificações técnicas e manuais
+│   │   ├── spec.md                        # Especificação completa do MVP
+│   │   └── Itens_para_mochila_...pdf      # Guia de referência de suprimentos
+│   ├── rules/                             # Diretrizes de desenvolvimento
+│   │   └── react-rules.md                 # Padrões de código React e TypeScript
+│   └── skills/                            # Habilidades especializadas para agentes
+│       ├── react-native-developer/        # Diretrizes e boas práticas React Native
+│       └── refactoring-ui/                # Sistema de design e auditoria de UI
+├── src/
+│   ├── components/                        # Componentes de interface do usuário
+│   │   ├── item-card.tsx                  # Card de exibição do suprimento
+│   │   ├── item-form-modal.tsx            # Modal de cadastro/edição com stepper
+│   │   └── suggestion-modal.tsx           # Modal do catálogo de sugestões
+│   ├── constants/
+│   │   ├── categories.ts                  # Categorias de suprimentos
+│   │   └── theme.ts                       # Design tokens (cores, espaçamentos, tipografia)
+│   ├── db/
+│   │   ├── client.ts                      # Instância e conexão com SQLite
+│   │   └── migrations.ts                  # Tabelas e seed inicial de itens
+│   ├── screens/
+│   │   └── home-screen.tsx                # Tela principal do aplicativo
+│   ├── services/
+│   │   ├── items-service.ts               # Regras de negócio e operações de dados
+│   │   ├── notification-service.ts        # Lógica de permissões e envio de alertas
+│   │   └── notification-task.ts           # Tarefa periódica em background (09:00)
+│   ├── types/
+│   │   └── models.ts                      # Interfaces e tipos de domínio
+│   └── utils/
+│       ├── date.ts                        # Formatação e conversão de datas (BR/ISO)
+│       ├── id.ts                          # Geração de identificadores únicos
+│       └── item-status.ts                 # Avaliação de prazos de validade
+├── App.tsx                                # Ponto de entrada com Providers
+└── app.json                               # Configuração do Expo
+```
 
-- `src/db/migrations.ts`: schema + seed inicial das sugestões
-- `src/services/items-service.ts`: CRUD e regras de negócio
-- `src/services/notification-service.ts`: permissões e alertas locais
-- `src/screens/home-screen.tsx`: tela principal
-- `src/components/item-form-modal.tsx`: cadastro/edição
-- `src/components/suggestion-modal.tsx`: seleção de sugestões
+---
+
+## Documentação e Recursos em `.agents/`
+
+Toda a documentação técnica, manuais de referência e regras de desenvolvimento foram organizados na pasta [.agents/](file:///.agents):
+
+- **[spec.md](file:///.agents/docs/spec.md):** Requisitos detalhados de negócio, fluxos de persistência e critérios de aceite.
+- **[react-rules.md](file:///.agents/rules/react-rules.md):** Convenções de código, nomenclatura, tipagem e boas práticas.
+- **[refactoring-ui/SKILL.md](file:///.agents/skills/refactoring-ui/SKILL.md):** Manual de design aplicado à interface do projeto.
+- **[react-native-developer/SKILL.md](file:///.agents/skills/react-native-developer/SKILL.md):** Melhores práticas para ecossistema React Native e Expo.

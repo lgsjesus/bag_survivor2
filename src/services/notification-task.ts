@@ -1,4 +1,4 @@
-import * as BackgroundFetch from 'expo-background-fetch'
+import * as BackgroundTask from 'expo-background-task'
 import * as TaskManager from 'expo-task-manager'
 
 import { listItems } from './items-service'
@@ -10,17 +10,15 @@ if (!TaskManager.isTaskDefined(NINE_AM_CHECK_TASK)) {
 	TaskManager.defineTask(NINE_AM_CHECK_TASK, async () => {
 		try {
 			if (!isNotificationRuntimeSupported()) {
-				return BackgroundFetch.BackgroundFetchResult.NoData
+				return BackgroundTask.BackgroundTaskResult.Success
 			}
 
 			const items = await listItems()
-			const didNotify = await checkAndNotifyAtNineAM(items)
+			await checkAndNotifyAtNineAM(items)
 
-			return didNotify
-				? BackgroundFetch.BackgroundFetchResult.NewData
-				: BackgroundFetch.BackgroundFetchResult.NoData
+			return BackgroundTask.BackgroundTaskResult.Success
 		} catch {
-			return BackgroundFetch.BackgroundFetchResult.Failed
+			return BackgroundTask.BackgroundTaskResult.Failed
 		}
 	})
 }
@@ -30,11 +28,8 @@ export async function registerNineAMBackgroundCheckTask () {
 		return
 	}
 
-	const status = await BackgroundFetch.getStatusAsync()
-	if (
-		status === BackgroundFetch.BackgroundFetchStatus.Restricted ||
-		status === BackgroundFetch.BackgroundFetchStatus.Denied
-	) {
+	const status = await BackgroundTask.getStatusAsync()
+	if (status === BackgroundTask.BackgroundTaskStatus.Restricted) {
 		return
 	}
 
@@ -43,9 +38,7 @@ export async function registerNineAMBackgroundCheckTask () {
 		return
 	}
 
-	await BackgroundFetch.registerTaskAsync(NINE_AM_CHECK_TASK, {
-		minimumInterval: 15 * 60,
-		stopOnTerminate: false,
-		startOnBoot: true,
+	await BackgroundTask.registerTaskAsync(NINE_AM_CHECK_TASK, {
+		minimumInterval: 15,
 	})
 }
