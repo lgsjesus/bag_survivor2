@@ -1,23 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	Alert,
-	FlatList,
-	Image,
-	Pressable,
+	AppState,
+	Linking,
 	StatusBar,
 	StyleSheet,
-	Switch,
-	Text,
-	TextInput,
 	View,
 } from 'react-native'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { ItemCard } from '../components/item-card'
+import { BagFilters, BagTab, EMPTY_FILTERS } from '../components/bag-tab'
+import { BottomTabBar, TabName } from '../components/bottom-tab-bar'
+import { DashboardTab } from '../components/dashboard-tab'
 import { ItemFormModal } from '../components/item-form-modal'
-import { colors, radius, shadows, spacing, typography } from '../constants/theme'
+import { ThemeColors } from '../constants/theme'
+import { useTheme } from '../hooks/use-theme'
 import {
-	buildSummary,
 	createOrUpdateItem,
 	deleteItemById,
 	listItems,
@@ -26,32 +24,67 @@ import {
 import {
 	checkAndNotifyAtOpen,
 	isNotificationRuntimeSupported,
+	requestPermissionForAlerts,
 	shouldShowNotificationPermissionGuidance,
+	syncScheduledAlerts,
 } from '../services/notification-service'
 import { Item, ItemInput } from '../types/models'
-import { isExpired, isExpiringSoon } from '../utils/item-status'
+
+function showLoadError (err: unknown) {
+	Alert.alert('Erro', (err as Error).message)
+}
+
+/** Resolve ao tocar em um botão: fechar o formulário antes fecharia o alerta. */
+function showSettingsGuidance () {
+	return new Promise<void>((resolve) => {
+		Alert.alert(
+			'Alertas desativados',
+			'Para ser avisado sobre itens vencidos, ative as notificações do app nas configurações do sistema.',
+			[
+				{ text: 'Agora não', style: 'cancel', onPress: () => resolve() },
+				{
+					text: 'Abrir configurações',
+					onPress: () => {
+						Linking.openSettings().catch(() => {
+							// fluxo não bloqueante
+						})
+						resolve()
+					},
+				},
+			],
+			{ cancelable: false },
+		)
+	})
+}
 
 export function HomeScreen () {
-	const insets = useSafeAreaInsets()
+	const { colors, isDark } = useTheme()
+	const styles = useMemo(() => createStyles(colors), [colors])
+	const [activeTab, setActiveTab] = useState<TabName>('dashboard')
 	const [items, setItems] = useState<Item[]>([])
+	const [isLoaded, setIsLoaded] = useState(false)
+	const [filters, setFilters] = useState<BagFilters>(EMPTY_FILTERS)
 	const [isFormVisible, setIsFormVisible] = useState(false)
 	const [editingItem, setEditingItem] = useState<Item | null>(null)
-	const [showOnlyAttentionItems, setShowOnlyAttentionItems] = useState(false)
-	const [nameFilter, setNameFilter] = useState('')
 
 	const loadItems = useCallback(async (options?: { notifyOnOpen?: boolean }) => {
 		const nextItems = await listItems()
 		setItems(nextItems)
+		setIsLoaded(true)
 
-		if (options?.notifyOnOpen) {
-			await checkAndNotifyAtOpen(nextItems)
+		try {
+			if (options?.notifyOnOpen) {
+				await checkAndNotifyAtOpen(nextItems)
+			}
+		} finally {
+			syncScheduledAlerts(nextItems).catch(() => {
+				// fluxo não bloqueante
+			})
 		}
 	}, [])
 
 	useEffect(() => {
-		loadItems({ notifyOnOpen: true }).catch((err) => {
-			Alert.alert('Erro', (err as Error).message)
-		})
+		loadItems({ notifyOnOpen: true }).catch(showLoadError)
 
 		if (!isNotificationRuntimeSupported()) {
 			shouldShowNotificationPermissionGuidance()
@@ -71,27 +104,16 @@ export function HomeScreen () {
 		}
 	}, [loadItems])
 
-	const summary = useMemo(() => buildSummary(items), [items])
-
-	const filteredItems = useMemo(() => {
-		const normalizedFilter = nameFilter.trim().toLowerCase()
-
-		return items.filter((item) => {
-			const matchesName =
-				normalizedFilter.length === 0 ||
-				item.name.toLowerCase().includes(normalizedFilter)
-
-			if (!matchesName) {
-				return false
+	useEffect(() => {
+		// O dia ou a permissão podem ter mudado enquanto o app estava fora de foco
+		const subscription = AppState.addEventListener('change', (state) => {
+			if (state === 'active') {
+				loadItems().catch(showLoadError)
 			}
-
-			if (!showOnlyAttentionItems) {
-				return true
-			}
-
-			return isExpired(item) || isExpiringSoon(item)
 		})
-	}, [items, nameFilter, showOnlyAttentionItems])
+
+		return () => subscription.remove()
+	}, [loadItems])
 
 	const handleOpenCreate = () => {
 		setEditingItem(null)
@@ -103,6 +125,17 @@ export function HomeScreen () {
 			await updateItemById(editingItem.id, input)
 		} else {
 			await createOrUpdateItem(input)
+		}
+
+		if (input.hasExpiration) {
+			try {
+				const { shouldShowSettingsGuidance } = await requestPermissionForAlerts()
+				if (shouldShowSettingsGuidance) {
+					await showSettingsGuidance()
+				}
+			} catch {
+				// fluxo não bloqueante: o item já foi salvo
+			}
 		}
 
 		await loadItems()
@@ -118,204 +151,41 @@ export function HomeScreen () {
 		await loadItems()
 	}
 
-	const handleClearFilters = () => {
-		setNameFilter('')
-		setShowOnlyAttentionItems(false)
+	const handleOpenBag = (nextFilters: BagFilters) => {
+		setFilters(nextFilters)
+		setActiveTab('bag')
 	}
 
-	const hasActiveFilters = nameFilter.trim().length > 0 || showOnlyAttentionItems
-
 	return (
-		<SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-			<StatusBar barStyle='light-content' />
+		<SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+			<StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-			<View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-				<View style={styles.headerTopRow}>
-					<View style={styles.titleRow}>
-						<Image
-							source={require('../../assets/icon.png')}
-							style={styles.titleIcon}
-						/>
-						<View style={styles.titleTextWrap}>
-							<Text style={styles.title}>Mochila de Emergência</Text>
-							<Text style={styles.subtitle}>
-								Gestão de suprimentos e validades
-							</Text>
-						</View>
-					</View>
-
-					<Pressable
-						onPress={handleOpenCreate}
-						style={({ pressed }) => [
-							styles.primaryButton,
-							pressed && styles.primaryButtonPressed,
-						]}
-					>
-						<Text style={styles.primaryButtonText}>+ Novo Item</Text>
-					</Pressable>
-				</View>
-
-				<View style={styles.statsGrid}>
-					<View style={styles.statCard}>
-						<Text style={styles.statValue}>{summary.total}</Text>
-						<Text style={styles.statLabel}>TOTAL</Text>
-					</View>
-
-					<Pressable
-						onPress={() => setShowOnlyAttentionItems((prev) => !prev)}
-						style={[
-							styles.statCard,
-							summary.expiringSoon > 0 && styles.statCardWarning,
-						]}
-					>
-						<Text
-							style={[
-								styles.statValue,
-								summary.expiringSoon > 0 && { color: colors.status.soon.text },
-							]}
-						>
-							{summary.expiringSoon}
-						</Text>
-						<Text style={styles.statLabel}>VENCENDO (7D)</Text>
-					</Pressable>
-
-					<Pressable
-						onPress={() => setShowOnlyAttentionItems((prev) => !prev)}
-						style={[
-							styles.statCard,
-							summary.expired > 0 && styles.statCardDanger,
-						]}
-					>
-						<Text
-							style={[
-								styles.statValue,
-								summary.expired > 0 && { color: colors.status.expired.text },
-							]}
-						>
-							{summary.expired}
-						</Text>
-						<Text style={styles.statLabel}>VENCIDOS</Text>
-					</Pressable>
-				</View>
-			</View>
-
-			<View style={styles.controlsSection}>
-				<View style={styles.searchInputWrap}>
-					<TextInput
-						value={nameFilter}
-						onChangeText={setNameFilter}
-						placeholder='Buscar item pelo nome...'
-						placeholderTextColor={colors.text.muted}
-						style={styles.filterInput}
-					/>
-					{nameFilter.length > 0 && (
-						<Pressable
-							onPress={() => setNameFilter('')}
-							hitSlop={8}
-							style={styles.clearSearchButton}
-						>
-							<Text style={styles.clearSearchText}>✕</Text>
-						</Pressable>
-					)}
-				</View>
-
-				<Pressable
-					onPress={() => setShowOnlyAttentionItems((prev) => !prev)}
-					style={[
-						styles.switchCard,
-						showOnlyAttentionItems && styles.switchCardActive,
-					]}
-				>
-					<View style={styles.switchTextGroup}>
-						<Text style={styles.switchTitle}>Atenção imediata</Text>
-						<Text style={styles.switchSubtitle}>
-							Mostrar apenas vencidos ou vencendo em 7 dias
-						</Text>
-					</View>
-					<Switch
-						value={showOnlyAttentionItems}
-						onValueChange={setShowOnlyAttentionItems}
-						trackColor={{
-							false: colors.bg.elevated,
-							true: colors.primary.default,
-						}}
-						thumbColor={
-							showOnlyAttentionItems ? colors.text.inverse : colors.text.primary
+			<View style={styles.content}>
+				{!isLoaded ? null : activeTab === 'dashboard' ? (
+					<DashboardTab
+						items={items}
+						onCreate={handleOpenCreate}
+						onEdit={handleEdit}
+						onShowAttention={() =>
+							handleOpenBag({ ...EMPTY_FILTERS, onlyAttention: true })
 						}
+						onShowAll={() => handleOpenBag(EMPTY_FILTERS)}
 					/>
-				</Pressable>
-
-				<View style={styles.sectionHeaderRow}>
-					<Text style={styles.sectionTitle}>Itens da Mochila</Text>
-					<View style={styles.countBadge}>
-						<Text style={styles.countBadgeText}>
-							{filteredItems.length}{' '}
-							{filteredItems.length === 1 ? 'item' : 'itens'}
-						</Text>
-					</View>
-				</View>
-			</View>
-
-			<FlatList
-				data={filteredItems}
-				keyExtractor={(item) => item.id}
-				renderItem={({ item }) => (
-					<ItemCard
-						item={item}
+				) : (
+					<BagTab
+						items={items}
+						filters={filters}
+						onChangeFilters={setFilters}
+						onCreate={handleOpenCreate}
 						onEdit={handleEdit}
 						onDelete={(id) => {
-							handleDelete(id).catch((err) => {
-								Alert.alert('Erro', (err as Error).message)
-							})
+							handleDelete(id).catch(showLoadError)
 						}}
 					/>
 				)}
-				contentContainerStyle={styles.listContent}
-				ListEmptyComponent={
-					<View style={styles.emptyState}>
-						<View style={styles.emptyBadge}>
-							<Text style={styles.emptyBadgeIcon}>
-								{items.length === 0 ? '🎒' : '🔍'}
-							</Text>
-						</View>
-						<Text style={styles.emptyTitle}>
-							{items.length === 0
-								? 'Sua mochila está vazia'
-								: 'Nenhum item encontrado'}
-						</Text>
-						<Text style={styles.emptyText}>
-							{items.length === 0
-								? 'Cadastre água, alimentos e itens de primeiros socorros para acompanhar as datas de validade.'
-								: 'Não encontramos itens com os filtros atuais. Tente buscar outro termo ou limpar os filtros.'}
-						</Text>
-						{items.length === 0 ? (
-							<Pressable
-								onPress={handleOpenCreate}
-								style={({ pressed }) => [
-									styles.emptyCtaButton,
-									pressed && styles.primaryButtonPressed,
-								]}
-							>
-								<Text style={styles.primaryButtonText}>
-									+ Cadastrar Primeiro Item
-								</Text>
-							</Pressable>
-						) : hasActiveFilters ? (
-							<Pressable
-								onPress={handleClearFilters}
-								style={({ pressed }) => [
-									styles.emptySecondaryButton,
-									pressed && { opacity: 0.8 },
-								]}
-							>
-								<Text style={styles.emptySecondaryButtonText}>
-									Limpar Filtros
-								</Text>
-							</Pressable>
-						) : null}
-					</View>
-				}
-			/>
+			</View>
+
+			<BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
 
 			<ItemFormModal
 				visible={isFormVisible}
@@ -327,257 +197,12 @@ export function HomeScreen () {
 	)
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: colors.bg.base,
 	},
-	header: {
-		paddingHorizontal: spacing.lg,
-		paddingBottom: spacing.lg,
-		backgroundColor: colors.bg.surface,
-		borderBottomWidth: 1,
-		borderBottomColor: colors.border.default,
-		...shadows.sm,
-	},
-	headerTopRow: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		justifyContent: 'space-between',
-		gap: spacing.md,
-	},
-	titleRow: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: spacing.md,
+	content: {
 		flex: 1,
-	},
-	titleIcon: {
-		width: 40,
-		height: 40,
-		borderRadius: radius.md,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-	},
-	titleTextWrap: {
-		flex: 1,
-	},
-	title: {
-		fontSize: typography.lg,
-		fontWeight: '700',
-		color: colors.text.primary,
-		lineHeight: 22,
-	},
-	subtitle: {
-		fontSize: typography.xs,
-		color: colors.text.secondary,
-		marginTop: 2,
-	},
-	primaryButton: {
-		backgroundColor: colors.primary.default,
-		paddingHorizontal: spacing.lg,
-		paddingVertical: spacing.sm + 2,
-		minHeight: 40,
-		borderRadius: radius.full,
-		alignItems: 'center',
-		justifyContent: 'center',
-		...shadows.sm,
-	},
-	primaryButtonPressed: {
-		backgroundColor: colors.primary.pressed,
-	},
-	primaryButtonText: {
-		color: colors.text.inverse,
-		fontSize: typography.sm,
-		fontWeight: '700',
-	},
-	statsGrid: {
-		flexDirection: 'row',
-		gap: spacing.sm,
-		marginTop: spacing.lg,
-	},
-	statCard: {
-		flex: 1,
-		backgroundColor: colors.bg.base,
-		borderRadius: radius.md,
-		paddingVertical: spacing.sm + 2,
-		paddingHorizontal: spacing.md,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		alignItems: 'flex-start',
-	},
-	statCardWarning: {
-		borderColor: colors.status.soon.border,
-		backgroundColor: colors.status.soon.bg,
-	},
-	statCardDanger: {
-		borderColor: colors.status.expired.border,
-		backgroundColor: colors.status.expired.bg,
-	},
-	statValue: {
-		fontSize: typography.xxl,
-		fontWeight: '700',
-		color: colors.text.primary,
-		lineHeight: 28,
-	},
-	statLabel: {
-		fontSize: typography.xs,
-		fontWeight: '600',
-		color: colors.text.secondary,
-		letterSpacing: 0.4,
-		marginTop: 2,
-	},
-	controlsSection: {
-		paddingHorizontal: spacing.lg,
-		paddingTop: spacing.lg,
-		paddingBottom: spacing.sm,
-	},
-	searchInputWrap: {
-		position: 'relative',
-		justifyContent: 'center',
-		marginBottom: spacing.sm,
-	},
-	filterInput: {
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		backgroundColor: colors.bg.surface,
-		color: colors.text.primary,
-		fontSize: typography.base,
-		paddingLeft: spacing.lg,
-		paddingRight: spacing.xxxl,
-		paddingVertical: spacing.md,
-		minHeight: 48,
-		borderRadius: radius.md,
-	},
-	clearSearchButton: {
-		position: 'absolute',
-		right: spacing.md,
-		width: 28,
-		height: 28,
-		borderRadius: radius.full,
-		backgroundColor: colors.bg.elevated,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	clearSearchText: {
-		color: colors.text.primary,
-		fontSize: typography.xs,
-		fontWeight: '700',
-	},
-	switchCard: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		justifyContent: 'space-between',
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		borderRadius: radius.md,
-		paddingHorizontal: spacing.lg,
-		paddingVertical: spacing.sm + 2,
-		marginBottom: spacing.lg,
-		gap: spacing.md,
-	},
-	switchCardActive: {
-		borderColor: colors.border.accent,
-		backgroundColor: colors.primary.subtle,
-	},
-	switchTextGroup: {
-		flex: 1,
-	},
-	switchTitle: {
-		color: colors.text.primary,
-		fontWeight: '600',
-		fontSize: typography.sm,
-	},
-	switchSubtitle: {
-		color: colors.text.secondary,
-		fontSize: typography.xs,
-		marginTop: 2,
-	},
-	sectionHeaderRow: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		justifyContent: 'space-between',
-		marginBottom: spacing.xs,
-	},
-	sectionTitle: {
-		fontSize: typography.lg,
-		fontWeight: '700',
-		color: colors.text.primary,
-	},
-	countBadge: {
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		paddingHorizontal: spacing.sm + 2,
-		paddingVertical: spacing.xs,
-		borderRadius: radius.full,
-	},
-	countBadgeText: {
-		fontSize: typography.xs,
-		fontWeight: '600',
-		color: colors.text.secondary,
-	},
-	listContent: {
-		paddingHorizontal: spacing.lg,
-		paddingBottom: spacing.xxl,
-		paddingTop: spacing.xs,
-		flexGrow: 1,
-	},
-	emptyState: {
-		flex: 1,
-		paddingHorizontal: spacing.xl,
-		paddingVertical: spacing.xxxl,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	emptyBadge: {
-		width: 64,
-		height: 64,
-		borderRadius: radius.full,
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		alignItems: 'center',
-		justifyContent: 'center',
-		marginBottom: spacing.lg,
-	},
-	emptyBadgeIcon: {
-		fontSize: typography.xxl,
-	},
-	emptyTitle: {
-		fontSize: typography.lg,
-		fontWeight: '700',
-		color: colors.text.primary,
-		textAlign: 'center',
-		marginBottom: spacing.sm,
-	},
-	emptyText: {
-		fontSize: typography.sm,
-		lineHeight: 22,
-		color: colors.text.secondary,
-		textAlign: 'center',
-		maxWidth: 300,
-		marginBottom: spacing.xl,
-	},
-	emptyCtaButton: {
-		backgroundColor: colors.primary.default,
-		paddingHorizontal: spacing.xl,
-		paddingVertical: spacing.md,
-		borderRadius: radius.full,
-		...shadows.sm,
-	},
-	emptySecondaryButton: {
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		paddingHorizontal: spacing.xl,
-		paddingVertical: spacing.md,
-		borderRadius: radius.full,
-	},
-	emptySecondaryButtonText: {
-		color: colors.text.primary,
-		fontSize: typography.sm,
-		fontWeight: '600',
 	},
 })

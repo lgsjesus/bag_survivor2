@@ -6,11 +6,12 @@ Aplicativo React Native (Expo) para gestão de itens de mochila de sobrevivênci
 
 ## Funcionalidades Principais
 
-- **Painel de Controle e Resumo:** Métricas em tempo real (`Total`, `Vencendo em 7 dias`, `Vencidos`) com atalho direto para filtragem de itens críticos.
+- **Início:** Anel com o percentual de preparo da mochila, métricas (`Total`, `Vencendo`, `Vencidos`) e lista dos itens que precisam de atenção.
+- **Mochila:** Lista completa com busca, filtro por categoria e filtro de atenção.
 - **Design System Moderno (Refactoring UI):**
-  - Tema escuro de alto contraste baseado em escala *Slate* e realces em *Lime*.
-  - Hierarquia visual nítida (rótulos secundários em caixa alta de tamanho reduzido, dados destacados).
-  - Indicadores semânticos de validade com cores dessaturadas, bordas laterais e *dots* de status.
+  - Temas claro e escuro, conforme a configuração do aparelho, em verde-floresta e terracota.
+  - Ícones e cores por categoria.
+  - Selos de validade com cor, ícone e texto.
   - Áreas de toque confortáveis (mínimo de 40–48px) e feedback visual nos botões.
 - **Cadastro e Edição Inteligente:**
   - Stepper interativo (`−` / `+`) para controle de quantidade.
@@ -21,7 +22,8 @@ Aplicativo React Native (Expo) para gestão de itens de mochila de sobrevivênci
 - **Detecção de Duplicatas:**
   - Ao cadastrar um item existente (`nome + categoria`), o app oferece atualização mantendo integridade.
 - **Notificações e Rotinas em Segundo Plano:**
-  - Verificação diária agendada às 09:00 para conferência de validades.
+  - Avisos agendados no sistema para as 09:00 do dia em que o item entra no prazo de 7 dias e do dia seguinte ao vencimento.
+  - Verificação diária em segundo plano, a partir das 09:00, enquanto houver pendências.
   - Alerta na inicialização do app quando houver itens críticos ou vencidos.
 
 ---

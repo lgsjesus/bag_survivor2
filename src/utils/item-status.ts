@@ -21,26 +21,42 @@ export function isExpired (item: Item, now = new Date()) {
 	return expiration.getTime() < now.getTime()
 }
 
-export function isExpiringSoon (
-	item: Item,
-	thresholdDays = EXPIRING_SOON_DAYS,
-	now = new Date(),
-) {
+/** Dias de calendário até a validade; negativo se já passou. */
+export function getDaysUntilExpiration (item: Item, now = new Date()) {
 	if (!item.hasExpiration || !item.expirationDate) {
-		return false
-	}
-
-	if (isExpired(item, now)) {
-		return false
+		return null
 	}
 
 	const today = new Date(now)
 	today.setHours(0, 0, 0, 0)
 
 	const expiration = parseISODate(item.expirationDate)
-	const diff = expiration.getTime() - today.getTime()
-	const days = Math.round(diff / DAY_IN_MS)
-	return days <= thresholdDays
+	return Math.round((expiration.getTime() - today.getTime()) / DAY_IN_MS)
+}
+
+export function isExpiringSoon (
+	item: Item,
+	thresholdDays = EXPIRING_SOON_DAYS,
+	now = new Date(),
+) {
+	if (isExpired(item, now)) {
+		return false
+	}
+
+	const days = getDaysUntilExpiration(item, now)
+	return days !== null && days <= thresholdDays
+}
+
+export function needsAttention (item: Item) {
+	return isExpired(item) || isExpiringSoon(item)
+}
+
+function getExpiringSoonText (days: number | null) {
+	if (!days) {
+		return 'Vence hoje'
+	}
+
+	return days === 1 ? 'Vence em 1 dia' : `Vence em ${days} dias`
 }
 
 export function getItemStatus (item: Item): ItemStatus {
@@ -54,7 +70,7 @@ export function getItemStatus (item: Item): ItemStatus {
 	if (isExpiringSoon(item)) {
 		return {
 			label: 'vencendo',
-			text: 'Próximo do vencimento',
+			text: getExpiringSoonText(getDaysUntilExpiration(item)),
 		}
 	}
 

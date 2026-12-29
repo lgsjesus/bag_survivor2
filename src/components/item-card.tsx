@@ -1,26 +1,50 @@
+import { useMemo } from 'react'
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { categoryLabels } from '../constants/categories'
-import { colors, radius, shadows, spacing, typography } from '../constants/theme'
+import { categoryIcons, categoryLabels } from '../constants/categories'
+import {
+	radius,
+	shadows,
+	spacing,
+	ThemeColors,
+	typography,
+} from '../constants/theme'
+import { useTheme } from '../hooks/use-theme'
 import { Item } from '../types/models'
 import { formatDate } from '../utils/date'
-import { getItemStatus } from '../utils/item-status'
+import { getItemStatus, ItemStatus } from '../utils/item-status'
+import { Icon, IconName } from './icon'
+
+const STATUS_VISUALS: Record<
+	ItemStatus['label'],
+	{ colorKey: keyof ThemeColors['status'], icon: IconName }
+> = {
+	'em-dia': { colorKey: 'ok', icon: 'check-circle' },
+	vencendo: { colorKey: 'soon', icon: 'clock-alert-outline' },
+	vencido: { colorKey: 'expired', icon: 'alert' },
+}
 
 interface ItemCardProps {
 	item: Item
 	onEdit: (item: Item) => void
-	onDelete: (id: string) => void
+	/** Sem este callback, o card não mostra a opção de excluir. */
+	onDelete?: (id: string) => void
 }
 
 export function ItemCard ({ item, onEdit, onDelete }: ItemCardProps) {
-	const status = getItemStatus(item)
+	const { colors } = useTheme()
+	const styles = useMemo(() => createStyles(colors), [colors])
 
-	const statusTheme =
-		status.label === 'vencido'
-			? colors.status.expired
-			: status.label === 'vencendo'
-				? colors.status.soon
-				: colors.status.ok
+	const status = getItemStatus(item)
+	const statusVisual = STATUS_VISUALS[status.label]
+	const statusColors = colors.status[statusVisual.colorKey]
+	const categoryColors = colors.category[item.category]
+
+	const quantityText =
+		`${item.quantity} ${item.quantity === 1 ? 'unidade' : 'unidades'}`
+	const expirationText = item.hasExpiration
+		? `Validade ${formatDate(item.expirationDate)}`
+		: 'Sem validade'
 
 	const handleDelete = () => {
 		Alert.alert(
@@ -31,213 +55,134 @@ export function ItemCard ({ item, onEdit, onDelete }: ItemCardProps) {
 				{
 					text: 'Remover',
 					style: 'destructive',
-					onPress: () => onDelete(item.id),
+					onPress: () => onDelete?.(item.id),
 				},
 			],
 		)
 	}
 
 	return (
-		<View style={[styles.card, { borderLeftColor: statusTheme.dot }]}>
-			<View style={styles.headerRow}>
-				<View style={styles.titleGroup}>
-					<Text style={styles.categoryLabel}>
-						{categoryLabels[item.category]}
-					</Text>
+		<View style={styles.card}>
+			<Pressable
+				onPress={() => onEdit(item)}
+				accessibilityRole='button'
+				accessibilityLabel={[
+					item.name,
+					categoryLabels[item.category],
+					quantityText,
+					expirationText,
+					status.text,
+				].join(', ')}
+				accessibilityHint='Abre a edição do item'
+				style={({ pressed }) => [styles.content, pressed && styles.pressed]}
+			>
+				<View style={[styles.iconBox, { backgroundColor: categoryColors.bg }]}>
+					<Icon
+						name={categoryIcons[item.category]}
+						color={categoryColors.icon}
+						size={28}
+					/>
+				</View>
+
+				<View style={styles.info}>
 					<Text style={styles.name}>{item.name}</Text>
-				</View>
-
-				<View
-					style={[
-						styles.badge,
-						{
-							backgroundColor: statusTheme.bg,
-							borderColor: statusTheme.border,
-						},
-					]}
-				>
-					<View style={[styles.badgeDot, { backgroundColor: statusTheme.dot }]} />
-					<Text style={[styles.badgeText, { color: statusTheme.text }]}>
-						{status.text}
+					<Text style={styles.details}>
+						{quantityText} • {expirationText}
 					</Text>
-				</View>
-			</View>
-
-			<View style={styles.metricsGrid}>
-				<View style={styles.metricItem}>
-					<Text style={styles.metricLabel}>QUANTIDADE</Text>
-					<Text style={styles.metricValue}>
-						{item.quantity} {item.quantity === 1 ? 'unidade' : 'unidades'}
-					</Text>
+					<View style={[styles.badge, { backgroundColor: statusColors.bg }]}>
+						<Icon name={statusVisual.icon} color={statusColors.text} size={14} />
+						<Text style={[styles.badgeText, { color: statusColors.text }]}>
+							{status.text}
+						</Text>
+					</View>
 				</View>
 
-				<View style={styles.metricDivider} />
+				{!onDelete && (
+					<Icon name='chevron-right' color={colors.text.secondary} size={24} />
+				)}
+			</Pressable>
 
-				<View style={styles.metricItem}>
-					<Text style={styles.metricLabel}>VALIDADE</Text>
-					<Text
-						style={[
-							styles.metricValue,
-							status.label === 'vencido' && { color: colors.status.expired.text },
-							status.label === 'vencendo' && { color: colors.status.soon.text },
-						]}
-					>
-						{formatDate(item.expirationDate)}
-					</Text>
-				</View>
-			</View>
-
-			<View style={styles.actions}>
-				<Pressable
-					onPress={() => onEdit(item)}
-					style={({ pressed }) => [
-						styles.editButton,
-						pressed && styles.editButtonPressed,
-					]}
-				>
-					<Text style={styles.editText}>Editar</Text>
-				</Pressable>
-
+			{onDelete && (
 				<Pressable
 					onPress={handleDelete}
+					accessibilityRole='button'
+					accessibilityLabel={`Excluir ${item.name}`}
 					style={({ pressed }) => [
 						styles.deleteButton,
-						pressed && styles.deleteButtonPressed,
+						pressed && styles.pressed,
 					]}
 				>
-					<Text style={styles.deleteText}>Excluir</Text>
+					<Icon
+						name='trash-can-outline'
+						color={colors.text.secondary}
+						size={22}
+					/>
 				</Pressable>
-			</View>
+			)}
 		</View>
 	)
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
 	card: {
-		backgroundColor: colors.bg.surface,
-		padding: spacing.lg,
-		borderRadius: radius.lg,
+		flexDirection: 'row',
+		alignItems: 'center',
+		marginBottom: spacing.md,
+		borderRadius: radius.md,
 		borderWidth: 1,
 		borderColor: colors.border.default,
-		borderLeftWidth: 4,
-		marginBottom: spacing.md,
+		backgroundColor: colors.bg.surface,
 		...shadows.sm,
 	},
-	headerRow: {
+	content: {
+		flex: 1,
 		flexDirection: 'row',
-		justifyContent: 'space-between',
-		alignItems: 'flex-start',
+		alignItems: 'center',
+		padding: spacing.md,
 		gap: spacing.md,
 	},
-	titleGroup: {
-		flex: 1,
+	pressed: {
+		opacity: 0.6,
 	},
-	categoryLabel: {
-		fontSize: typography.xs,
-		fontWeight: '600',
-		color: colors.text.secondary,
-		textTransform: 'uppercase',
-		letterSpacing: 0.6,
-		marginBottom: spacing.xs,
+	iconBox: {
+		width: 52,
+		height: 52,
+		borderRadius: radius.sm,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	info: {
+		flex: 1,
+		alignItems: 'flex-start',
 	},
 	name: {
-		fontSize: typography.lg,
-		fontWeight: '700',
-		color: colors.text.primary,
-		lineHeight: 24,
-	},
-	badge: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 6,
-		paddingVertical: spacing.xs,
-		paddingHorizontal: spacing.sm + 2,
-		borderRadius: radius.full,
-		borderWidth: 1,
-		flexShrink: 0,
-	},
-	badgeDot: {
-		width: 6,
-		height: 6,
-		borderRadius: radius.full,
-	},
-	badgeText: {
-		fontWeight: '600',
-		fontSize: typography.xs,
-	},
-	metricsGrid: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		backgroundColor: colors.bg.base,
-		borderRadius: radius.md,
-		paddingVertical: spacing.sm + 2,
-		paddingHorizontal: spacing.md,
-		marginTop: spacing.lg,
-		borderWidth: 1,
-		borderColor: colors.border.subtle,
-	},
-	metricItem: {
-		flex: 1,
-	},
-	metricDivider: {
-		width: 1,
-		height: 28,
-		backgroundColor: colors.border.default,
-		marginHorizontal: spacing.md,
-	},
-	metricLabel: {
-		fontSize: typography.xs,
-		fontWeight: '600',
-		color: colors.text.secondary,
-		letterSpacing: 0.5,
-		marginBottom: 2,
-	},
-	metricValue: {
 		fontSize: typography.base,
 		fontWeight: '600',
 		color: colors.text.primary,
 	},
-	actions: {
-		marginTop: spacing.lg,
-		flexDirection: 'row',
-		justifyContent: 'flex-end',
-		gap: spacing.sm,
-	},
-	editButton: {
-		flex: 1,
-		minHeight: 40,
-		paddingVertical: spacing.sm,
-		paddingHorizontal: spacing.lg,
-		borderRadius: radius.md,
-		backgroundColor: colors.bg.elevated,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	editButtonPressed: {
-		opacity: 0.8,
-	},
-	editText: {
+	details: {
+		marginTop: 2,
 		fontSize: typography.sm,
+		color: colors.text.secondary,
+	},
+	badge: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		marginTop: spacing.sm,
+		paddingHorizontal: spacing.sm,
+		paddingVertical: spacing.xs,
+		gap: spacing.xs,
+		borderRadius: radius.full,
+	},
+	badgeText: {
+		fontSize: typography.xs,
 		fontWeight: '600',
-		color: colors.text.primary,
 	},
 	deleteButton: {
-		minHeight: 40,
-		paddingVertical: spacing.sm,
-		paddingHorizontal: spacing.lg,
-		borderRadius: radius.md,
-		backgroundColor: colors.danger.bg,
-		borderWidth: 1,
-		borderColor: colors.danger.border,
+		width: 44,
+		height: 44,
+		marginRight: spacing.xs,
 		alignItems: 'center',
 		justifyContent: 'center',
-	},
-	deleteButtonPressed: {
-		backgroundColor: colors.danger.bgPressed,
-	},
-	deleteText: {
-		fontSize: typography.sm,
-		fontWeight: '600',
-		color: colors.danger.text,
 	},
 })

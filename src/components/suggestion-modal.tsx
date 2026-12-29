@@ -6,15 +6,18 @@ import {
 	ScrollView,
 	StyleSheet,
 	Text,
-	TextInput,
 	View,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { categoryLabels } from '../constants/categories'
-import { colors, radius, spacing, typography } from '../constants/theme'
+import { categoryIcons, categoryLabels } from '../constants/categories'
+import { radius, spacing, ThemeColors, typography } from '../constants/theme'
+import { useTheme } from '../hooks/use-theme'
 import { listSuggestedItems } from '../services/items-service'
 import { ITEM_CATEGORIES, ItemCategory, SuggestedItem } from '../types/models'
+import { FilterChip } from './filter-chip'
+import { Icon } from './icon'
+import { SearchInput } from './search-input'
 
 interface SuggestionModalProps {
 	visible: boolean
@@ -28,6 +31,8 @@ export function SuggestionModal ({
 	onSelect,
 }: SuggestionModalProps) {
 	const insets = useSafeAreaInsets()
+	const { colors } = useTheme()
+	const styles = useMemo(() => createStyles(colors), [colors])
 	const [search, setSearch] = useState('')
 	const [items, setItems] = useState<SuggestedItem[]>([])
 	const [categoryFilter, setCategoryFilter] = useState<ItemCategory | 'all'>('all')
@@ -82,89 +87,53 @@ export function SuggestionModal ({
 			>
 				<View style={styles.modalHeader}>
 					<View style={styles.headerTextWrap}>
-						<Text style={styles.title}>Sugerir Itens</Text>
+						<Text accessibilityRole='header' style={styles.title}>Sugerir Itens</Text>
 						<Text style={styles.subtitle}>
 							Toque em uma sugestão para preencher o cadastro
 						</Text>
 					</View>
 					<Pressable
 						onPress={onClose}
-						hitSlop={8}
+						accessibilityRole='button'
+						accessibilityLabel='Fechar'
 						style={({ pressed }) => [
 							styles.closeIconButton,
 							pressed && { opacity: 0.75 },
 						]}
 					>
-						<Text style={styles.closeIconText}>✕</Text>
+						<Icon name='close' color={colors.text.primary} />
 					</Pressable>
 				</View>
 
 				<View style={styles.controlsSection}>
 					<View style={styles.searchWrap}>
-						<TextInput
+						<SearchInput
 							value={search}
 							onChangeText={setSearch}
 							placeholder='Buscar sugestão por nome...'
-							style={styles.input}
-							placeholderTextColor={colors.text.muted}
 						/>
-						{search.length > 0 && (
-							<Pressable
-								onPress={() => setSearch('')}
-								hitSlop={8}
-								style={styles.clearButton}
-							>
-								<Text style={styles.clearButtonText}>✕</Text>
-							</Pressable>
-						)}
 					</View>
 
 					<ScrollView
 						horizontal
+						keyboardShouldPersistTaps='handled'
 						showsHorizontalScrollIndicator={false}
 						style={styles.categoryFilterScroll}
 						contentContainerStyle={styles.categoryFilterWrap}
 					>
-						<Pressable
+						<FilterChip
+							label='Todas'
+							isActive={categoryFilter === 'all'}
 							onPress={() => setCategoryFilter('all')}
-							style={[
-								styles.categoryFilterButton,
-								categoryFilter === 'all' && styles.categoryFilterButtonActive,
-							]}
-						>
-							<Text
-								numberOfLines={1}
-								style={[
-									styles.categoryFilterText,
-									categoryFilter === 'all' && styles.categoryFilterTextActive,
-								]}
-							>
-								Todas
-							</Text>
-						</Pressable>
-						{ITEM_CATEGORIES.map((category) => {
-							const isActive = categoryFilter === category
-							return (
-								<Pressable
-									key={category}
-									onPress={() => setCategoryFilter(category)}
-									style={[
-										styles.categoryFilterButton,
-										isActive && styles.categoryFilterButtonActive,
-									]}
-								>
-									<Text
-										numberOfLines={1}
-										style={[
-											styles.categoryFilterText,
-											isActive && styles.categoryFilterTextActive,
-										]}
-									>
-										{categoryLabels[category]}
-									</Text>
-								</Pressable>
-							)
-						})}
+						/>
+						{ITEM_CATEGORIES.map((category) => (
+							<FilterChip
+								key={category}
+								label={categoryLabels[category]}
+								isActive={categoryFilter === category}
+								onPress={() => setCategoryFilter(category)}
+							/>
+						))}
 					</ScrollView>
 				</View>
 
@@ -172,22 +141,37 @@ export function SuggestionModal ({
 					data={filteredItems}
 					keyExtractor={(item) => item.id}
 					contentContainerStyle={styles.listContent}
+					keyboardShouldPersistTaps='handled'
 					renderItem={({ item }) => (
 						<Pressable
 							onPress={() => {
 								onSelect(item)
 								onClose()
 							}}
+							accessibilityRole='button'
+							accessibilityLabel={`Usar ${item.name}, ${categoryLabels[item.category]}`}
 							style={({ pressed }) => [
 								styles.itemButton,
 								pressed && styles.itemButtonPressed,
 							]}
 						>
+							<View
+								style={[
+									styles.itemIcon,
+									{ backgroundColor: colors.category[item.category].bg },
+								]}
+							>
+								<Icon
+									name={categoryIcons[item.category]}
+									color={colors.category[item.category].icon}
+									size={24}
+								/>
+							</View>
 							<View style={styles.itemInfo}>
+								<Text style={styles.itemTitle}>{item.name}</Text>
 								<Text style={styles.itemCategory}>
 									{categoryLabels[item.category]}
 								</Text>
-								<Text style={styles.itemTitle}>{item.name}</Text>
 							</View>
 							<View style={styles.selectPill}>
 								<Text style={styles.selectPillText}>Usar</Text>
@@ -207,6 +191,7 @@ export function SuggestionModal ({
 				<View style={styles.footer}>
 					<Pressable
 						onPress={onClose}
+						accessibilityRole='button'
 						style={({ pressed }) => [
 							styles.secondaryButton,
 							pressed && { opacity: 0.8 },
@@ -220,7 +205,7 @@ export function SuggestionModal ({
 	)
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: colors.bg.base,
@@ -250,56 +235,22 @@ const styles = StyleSheet.create({
 		marginTop: 2,
 	},
 	closeIconButton: {
-		width: 36,
-		height: 36,
+		width: 40,
+		height: 40,
 		borderRadius: radius.full,
 		backgroundColor: colors.bg.elevated,
 		alignItems: 'center',
 		justifyContent: 'center',
-	},
-	closeIconText: {
-		fontSize: typography.sm,
-		fontWeight: '700',
-		color: colors.text.primary,
 	},
 	controlsSection: {
 		paddingTop: spacing.lg,
 		paddingBottom: spacing.sm,
 		borderBottomWidth: 1,
-		borderBottomColor: colors.border.subtle,
+		borderBottomColor: colors.border.default,
 	},
 	searchWrap: {
-		position: 'relative',
-		justifyContent: 'center',
 		marginHorizontal: spacing.lg,
 		marginBottom: spacing.md,
-	},
-	input: {
-		borderWidth: 1,
-		borderRadius: radius.md,
-		paddingLeft: spacing.lg,
-		paddingRight: spacing.xxxl,
-		paddingVertical: spacing.md,
-		minHeight: 48,
-		borderColor: colors.border.default,
-		backgroundColor: colors.bg.surface,
-		color: colors.text.primary,
-		fontSize: typography.base,
-	},
-	clearButton: {
-		position: 'absolute',
-		right: spacing.md,
-		width: 28,
-		height: 28,
-		borderRadius: radius.full,
-		backgroundColor: colors.bg.elevated,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	clearButtonText: {
-		color: colors.text.primary,
-		fontSize: typography.xs,
-		fontWeight: '700',
 	},
 	categoryFilterScroll: {
 		flexGrow: 0,
@@ -309,31 +260,6 @@ const styles = StyleSheet.create({
 		paddingVertical: spacing.xs,
 		gap: spacing.sm,
 		alignItems: 'center',
-	},
-	categoryFilterButton: {
-		minHeight: 36,
-		paddingHorizontal: spacing.lg,
-		paddingVertical: spacing.sm,
-		borderRadius: radius.full,
-		justifyContent: 'center',
-		alignItems: 'center',
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-	},
-	categoryFilterButtonActive: {
-		backgroundColor: colors.primary.default,
-		borderColor: colors.primary.default,
-	},
-	categoryFilterText: {
-		fontSize: typography.xs,
-		fontWeight: '600',
-		color: colors.text.primary,
-		includeFontPadding: false,
-	},
-	categoryFilterTextActive: {
-		color: colors.text.inverse,
-		fontWeight: '700',
 	},
 	listContent: {
 		paddingHorizontal: spacing.lg,
@@ -346,7 +272,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		justifyContent: 'space-between',
 		paddingVertical: spacing.md,
-		paddingHorizontal: spacing.lg,
+		paddingHorizontal: spacing.md,
 		backgroundColor: colors.bg.surface,
 		borderRadius: radius.md,
 		marginBottom: spacing.sm,
@@ -360,13 +286,17 @@ const styles = StyleSheet.create({
 	itemInfo: {
 		flex: 1,
 	},
+	itemIcon: {
+		width: 44,
+		height: 44,
+		borderRadius: radius.sm,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
 	itemCategory: {
+		marginTop: 2,
 		fontSize: typography.xs,
-		fontWeight: '600',
 		color: colors.text.secondary,
-		textTransform: 'uppercase',
-		letterSpacing: 0.5,
-		marginBottom: 2,
 	},
 	itemTitle: {
 		fontSize: typography.base,
@@ -374,9 +304,9 @@ const styles = StyleSheet.create({
 		color: colors.text.primary,
 	},
 	selectPill: {
-		backgroundColor: colors.primary.subtle,
+		backgroundColor: colors.brand.subtle,
 		borderWidth: 1,
-		borderColor: colors.border.accent,
+		borderColor: colors.border.brand,
 		paddingHorizontal: spacing.md,
 		paddingVertical: spacing.xs + 2,
 		borderRadius: radius.full,
@@ -384,7 +314,7 @@ const styles = StyleSheet.create({
 	selectPillText: {
 		fontSize: typography.xs,
 		fontWeight: '700',
-		color: colors.primary.text,
+		color: colors.brand.default,
 	},
 	emptyState: {
 		flex: 1,
@@ -415,8 +345,8 @@ const styles = StyleSheet.create({
 	},
 	secondaryButton: {
 		minHeight: 48,
-		borderRadius: radius.full,
-		backgroundColor: colors.bg.elevated,
+		borderRadius: radius.md,
+		backgroundColor: colors.bg.surface,
 		borderWidth: 1,
 		borderColor: colors.border.default,
 		alignItems: 'center',

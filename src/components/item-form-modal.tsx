@@ -16,7 +16,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { categoryLabels } from '../constants/categories'
-import { colors, radius, shadows, spacing, typography } from '../constants/theme'
+import { radius, spacing, ThemeColors, typography } from '../constants/theme'
+import { useTheme } from '../hooks/use-theme'
 import {
 	ITEM_CATEGORIES,
 	Item,
@@ -25,6 +26,8 @@ import {
 	SuggestedItem,
 } from '../types/models'
 import { formatISODateToBR, parseISODate, toISODate } from '../utils/date'
+import { FilterChip } from './filter-chip'
+import { Icon } from './icon'
 import { SuggestionModal } from './suggestion-modal'
 
 interface ItemFormModalProps {
@@ -50,6 +53,8 @@ export function ItemFormModal ({
 	onSave,
 }: ItemFormModalProps) {
 	const insets = useSafeAreaInsets()
+	const { colors, isDark } = useTheme()
+	const styles = useMemo(() => createStyles(colors), [colors])
 	const [name, setName] = useState('')
 	const [category, setCategory] = useState<ItemCategory>('suprimentos')
 	const [quantityText, setQuantityText] = useState('1')
@@ -95,17 +100,10 @@ export function ItemFormModal ({
 			setExpirationDate(toISODate(new Date()))
 		}
 
-		if (hasExpiration && expirationDate) {
-			const parsedDate = parseISODate(expirationDate)
-			if (!Number.isNaN(parsedDate.getTime()) && parsedDate.getTime() < minDate.getTime()) {
-				setExpirationDate(toISODate(minDate))
-			}
-		}
-
 		if (!hasExpiration) {
 			setShowDatePicker(false)
 		}
-	}, [hasExpiration, expirationDate, minDate])
+	}, [hasExpiration, expirationDate])
 
 	const title = useMemo(() => {
 		return editingItem ? 'Editar Item' : 'Cadastrar Item'
@@ -161,6 +159,11 @@ export function ItemFormModal ({
 		return parsedDate
 	}, [expirationDate, minDate])
 
+	const isExpirationPast =
+		hasExpiration &&
+		expirationDate.length > 0 &&
+		parseISODate(expirationDate).getTime() < minDate.getTime()
+
 	const handleDateChange = (
 		_event: DateTimePickerChangeEvent,
 		selectedDate: Date,
@@ -178,6 +181,12 @@ export function ItemFormModal ({
 		if (Platform.OS === 'android') {
 			setShowDatePicker(false)
 		}
+	}
+
+	const handleConfirmDate = () => {
+		// Confirmar sem mover o seletor vale para a data que ele está mostrando
+		setExpirationDate(toISODate(selectedExpirationDate))
+		setShowDatePicker(false)
 	}
 
 	const displayedExpirationDate = useMemo(() => {
@@ -202,8 +211,8 @@ export function ItemFormModal ({
 				edges={['left', 'right']}
 			>
 				<View style={styles.modalHeader}>
-					<View>
-						<Text style={styles.title}>{title}</Text>
+					<View style={styles.headerTextWrap}>
+						<Text accessibilityRole='header' style={styles.title}>{title}</Text>
 						<Text style={styles.subtitle}>
 							{editingItem
 								? 'Atualize os dados e validade do suprimento'
@@ -212,13 +221,14 @@ export function ItemFormModal ({
 					</View>
 					<Pressable
 						onPress={onClose}
-						hitSlop={8}
+						accessibilityRole='button'
+						accessibilityLabel='Fechar'
 						style={({ pressed }) => [
 							styles.closeIconButton,
 							pressed && { opacity: 0.75 },
 						]}
 					>
-						<Text style={styles.closeIconText}>✕</Text>
+						<Icon name='close' color={colors.text.primary} />
 					</Pressable>
 				</View>
 
@@ -230,11 +240,17 @@ export function ItemFormModal ({
 					{!editingItem && (
 						<Pressable
 							onPress={() => setIsSuggestionVisible(true)}
+							accessibilityRole='button'
 							style={({ pressed }) => [
 								styles.suggestionBanner,
 								pressed && { opacity: 0.85 },
 							]}
 						>
+							<Icon
+								name='lightbulb-on-outline'
+								color={colors.brand.default}
+								size={26}
+							/>
 							<View style={styles.suggestionTextWrap}>
 								<Text style={styles.suggestionBannerTitle}>
 									Catálogo de sugestões
@@ -243,17 +259,16 @@ export function ItemFormModal ({
 									Escolha itens essenciais prontos para preencher
 								</Text>
 							</View>
-							<View style={styles.suggestionBadge}>
-								<Text style={styles.suggestionButtonText}>Sugerir Itens</Text>
-							</View>
+							<Icon name='chevron-right' color={colors.brand.default} size={24} />
 						</Pressable>
 					)}
 
 					<View style={styles.fieldGroup}>
-						<Text style={styles.label}>NOME DO ITEM</Text>
+						<Text style={styles.label}>Nome do item</Text>
 						<TextInput
 							value={name}
 							onChangeText={setName}
+							accessibilityLabel='Nome do item'
 							placeholder='Ex.: Água mineral (2L), Lanterna...'
 							placeholderTextColor={colors.text.muted}
 							style={styles.input}
@@ -261,59 +276,50 @@ export function ItemFormModal ({
 					</View>
 
 					<View style={styles.fieldGroup}>
-						<Text style={styles.label}>CATEGORIA</Text>
+						<Text style={styles.label}>Categoria</Text>
 						<View style={styles.categoryWrap}>
-							{ITEM_CATEGORIES.map((itemCategory) => {
-								const isActive = category === itemCategory
-								return (
-									<Pressable
-										key={itemCategory}
-										onPress={() => setCategory(itemCategory)}
-										style={[
-											styles.categoryButton,
-											isActive && styles.categoryButtonActive,
-										]}
-									>
-										<Text
-											style={[
-												styles.categoryText,
-												isActive && styles.categoryTextActive,
-											]}
-										>
-											{categoryLabels[itemCategory]}
-										</Text>
-									</Pressable>
-								)
-							})}
+							{ITEM_CATEGORIES.map((itemCategory) => (
+								<FilterChip
+									key={itemCategory}
+									label={categoryLabels[itemCategory]}
+									isActive={category === itemCategory}
+									onPress={() => setCategory(itemCategory)}
+								/>
+							))}
 						</View>
 					</View>
 
 					<View style={styles.fieldGroup}>
-						<Text style={styles.label}>QUANTIDADE</Text>
+						<Text style={styles.label}>Quantidade</Text>
 						<View style={styles.quantityRow}>
 							<Pressable
 								onPress={() => handleStepQuantity(-1)}
+								accessibilityRole='button'
+								accessibilityLabel='Diminuir quantidade'
 								style={({ pressed }) => [
 									styles.stepperButton,
 									pressed && { opacity: 0.75 },
 								]}
 							>
-								<Text style={styles.stepperButtonText}>−</Text>
+								<Icon name='minus' color={colors.text.primary} size={22} />
 							</Pressable>
 							<TextInput
 								value={quantityText}
 								onChangeText={setQuantityText}
 								keyboardType='numeric'
+								accessibilityLabel='Quantidade'
 								style={styles.quantityInput}
 							/>
 							<Pressable
 								onPress={() => handleStepQuantity(1)}
+								accessibilityRole='button'
+								accessibilityLabel='Aumentar quantidade'
 								style={({ pressed }) => [
 									styles.stepperButton,
 									pressed && { opacity: 0.75 },
 								]}
 							>
-								<Text style={styles.stepperButtonText}>+</Text>
+								<Icon name='plus' color={colors.text.primary} size={22} />
 							</Pressable>
 						</View>
 					</View>
@@ -321,6 +327,7 @@ export function ItemFormModal ({
 					<View style={styles.expirationCard}>
 						<Pressable
 							onPress={() => setHasExpiration((prev) => !prev)}
+							accessible={false}
 							style={styles.switchRow}
 						>
 							<View style={styles.switchTextWrap}>
@@ -332,31 +339,43 @@ export function ItemFormModal ({
 							<Switch
 								value={hasExpiration}
 								onValueChange={setHasExpiration}
+								accessibilityLabel='Possui validade'
 								trackColor={{
-									false: colors.bg.elevated,
-									true: colors.primary.default,
+									false: colors.text.muted,
+									true: colors.brand.default,
 								}}
 								thumbColor={
-									hasExpiration ? colors.text.inverse : colors.text.primary
+									hasExpiration ? colors.brand.onBrand : colors.bg.surface
 								}
 							/>
 						</Pressable>
 
 						{hasExpiration && (
 							<View style={styles.dateSection}>
-								<Text style={styles.label}>DATA DE VALIDADE</Text>
+								<Text style={styles.label}>Data de validade</Text>
 								<Pressable
 									onPress={() => setShowDatePicker(true)}
+									accessibilityRole='button'
+									accessibilityLabel={`Data de validade: ${displayedExpirationDate}`}
+									accessibilityHint='Abre o seletor de data'
 									style={({ pressed }) => [
 										styles.dateButton,
+										isExpirationPast && styles.dateButtonExpired,
 										pressed && { opacity: 0.85 },
 									]}
 								>
+									<Icon name='calendar' color={colors.text.secondary} size={22} />
 									<Text style={styles.dateButtonText}>
 										{displayedExpirationDate}
 									</Text>
 									<Text style={styles.dateButtonAction}>Alterar data</Text>
 								</Pressable>
+
+								{isExpirationPast && (
+									<Text style={styles.expiredText}>
+										Item vencido: informe a nova validade
+									</Text>
+								)}
 
 								{showDatePicker ? (
 									Platform.OS === 'ios' ? (
@@ -368,10 +387,11 @@ export function ItemFormModal ({
 												onValueChange={handleDateChange}
 												onDismiss={handleDateDismiss}
 												minimumDate={minDate}
-												themeVariant='dark'
+												themeVariant={isDark ? 'dark' : 'light'}
 											/>
 											<Pressable
-												onPress={() => setShowDatePicker(false)}
+												onPress={handleConfirmDate}
+												accessibilityRole='button'
 												style={styles.pickerDoneButton}
 											>
 												<Text style={styles.pickerDoneText}>Concluir</Text>
@@ -393,7 +413,7 @@ export function ItemFormModal ({
 					</View>
 
 					{error ? (
-						<View style={styles.errorBox}>
+						<View accessibilityRole='alert' style={styles.errorBox}>
 							<Text style={styles.errorText}>{error}</Text>
 						</View>
 					) : null}
@@ -402,6 +422,7 @@ export function ItemFormModal ({
 				<View style={styles.footer}>
 					<Pressable
 						onPress={onClose}
+						accessibilityRole='button'
 						style={({ pressed }) => [
 							styles.secondaryButton,
 							pressed && { opacity: 0.8 },
@@ -412,6 +433,8 @@ export function ItemFormModal ({
 					<Pressable
 						onPress={handleSave}
 						disabled={isSaving}
+						accessibilityRole='button'
+						accessibilityState={{ disabled: isSaving }}
 						style={({ pressed }) => [
 							styles.primaryButton,
 							pressed && styles.primaryButtonPressed,
@@ -435,7 +458,7 @@ export function ItemFormModal ({
 	)
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: colors.bg.base,
@@ -450,6 +473,9 @@ const styles = StyleSheet.create({
 		borderBottomWidth: 1,
 		borderBottomColor: colors.border.default,
 	},
+	headerTextWrap: {
+		flex: 1,
+	},
 	title: {
 		fontSize: typography.xl,
 		fontWeight: '700',
@@ -461,17 +487,12 @@ const styles = StyleSheet.create({
 		marginTop: 2,
 	},
 	closeIconButton: {
-		width: 36,
-		height: 36,
+		width: 40,
+		height: 40,
 		borderRadius: radius.full,
 		backgroundColor: colors.bg.elevated,
 		alignItems: 'center',
 		justifyContent: 'center',
-	},
-	closeIconText: {
-		fontSize: typography.sm,
-		fontWeight: '700',
-		color: colors.text.primary,
 	},
 	scrollArea: {
 		flex: 1,
@@ -486,9 +507,9 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		alignItems: 'center',
 		justifyContent: 'space-between',
-		backgroundColor: colors.primary.subtle,
+		backgroundColor: colors.brand.subtle,
 		borderWidth: 1,
-		borderColor: colors.border.accent,
+		borderColor: colors.border.brand,
 		borderRadius: radius.lg,
 		padding: spacing.lg,
 		gap: spacing.md,
@@ -499,34 +520,20 @@ const styles = StyleSheet.create({
 	suggestionBannerTitle: {
 		fontSize: typography.sm,
 		fontWeight: '700',
-		color: colors.primary.text,
+		color: colors.brand.default,
 	},
 	suggestionBannerSubtitle: {
 		fontSize: typography.xs,
 		color: colors.text.secondary,
 		marginTop: 2,
 	},
-	suggestionBadge: {
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.accent,
-		paddingHorizontal: spacing.md,
-		paddingVertical: spacing.sm,
-		borderRadius: radius.full,
-	},
-	suggestionButtonText: {
-		color: colors.primary.text,
-		fontSize: typography.xs,
-		fontWeight: '700',
-	},
 	fieldGroup: {
 		gap: spacing.sm,
 	},
 	label: {
-		fontSize: typography.xs,
+		fontSize: typography.sm,
 		fontWeight: '600',
-		color: colors.text.secondary,
-		letterSpacing: 0.6,
+		color: colors.text.primary,
 	},
 	input: {
 		borderWidth: 1,
@@ -544,27 +551,6 @@ const styles = StyleSheet.create({
 		flexWrap: 'wrap',
 		gap: spacing.sm,
 	},
-	categoryButton: {
-		paddingVertical: spacing.sm + 2,
-		paddingHorizontal: spacing.lg,
-		borderRadius: radius.full,
-		backgroundColor: colors.bg.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-	},
-	categoryButtonActive: {
-		backgroundColor: colors.primary.default,
-		borderColor: colors.primary.default,
-	},
-	categoryText: {
-		fontSize: typography.sm,
-		fontWeight: '500',
-		color: colors.text.primary,
-	},
-	categoryTextActive: {
-		color: colors.text.inverse,
-		fontWeight: '700',
-	},
 	quantityRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
@@ -579,11 +565,6 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		alignItems: 'center',
 		justifyContent: 'center',
-	},
-	stepperButtonText: {
-		fontSize: typography.xl,
-		fontWeight: '600',
-		color: colors.text.primary,
 	},
 	quantityInput: {
 		flex: 1,
@@ -634,7 +615,7 @@ const styles = StyleSheet.create({
 	dateButton: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between',
+		gap: spacing.sm,
 		borderWidth: 1,
 		borderColor: colors.border.default,
 		backgroundColor: colors.bg.base,
@@ -643,13 +624,22 @@ const styles = StyleSheet.create({
 		paddingVertical: spacing.md,
 		minHeight: 48,
 	},
+	dateButtonExpired: {
+		borderColor: colors.status.expired.text,
+	},
+	expiredText: {
+		fontSize: typography.sm,
+		fontWeight: '600',
+		color: colors.status.expired.text,
+	},
 	dateButtonText: {
+		flex: 1,
 		color: colors.text.primary,
 		fontSize: typography.base,
 		fontWeight: '600',
 	},
 	dateButtonAction: {
-		color: colors.primary.text,
+		color: colors.brand.default,
 		fontSize: typography.xs,
 		fontWeight: '600',
 	},
@@ -665,23 +655,25 @@ const styles = StyleSheet.create({
 	},
 	pickerDoneButton: {
 		alignSelf: 'flex-end',
+		minHeight: 40,
+		justifyContent: 'center',
 		paddingHorizontal: spacing.md,
 		paddingVertical: spacing.sm,
 	},
 	pickerDoneText: {
-		color: colors.primary.text,
+		color: colors.brand.default,
 		fontSize: typography.sm,
 		fontWeight: '700',
 	},
 	errorBox: {
-		backgroundColor: colors.danger.bg,
+		backgroundColor: colors.status.expired.bg,
 		borderWidth: 1,
-		borderColor: colors.danger.border,
+		borderColor: colors.status.expired.border,
 		borderRadius: radius.md,
 		padding: spacing.md,
 	},
 	errorText: {
-		color: colors.danger.text,
+		color: colors.status.expired.text,
 		fontSize: typography.sm,
 		fontWeight: '600',
 	},
@@ -698,9 +690,9 @@ const styles = StyleSheet.create({
 		minHeight: 48,
 		borderWidth: 1,
 		borderColor: colors.border.default,
-		borderRadius: radius.full,
+		borderRadius: radius.md,
 		paddingHorizontal: spacing.xl,
-		backgroundColor: colors.bg.elevated,
+		backgroundColor: colors.bg.surface,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
@@ -712,18 +704,17 @@ const styles = StyleSheet.create({
 	primaryButton: {
 		flex: 1,
 		minHeight: 48,
-		backgroundColor: colors.primary.default,
-		borderRadius: radius.full,
+		backgroundColor: colors.action.default,
+		borderRadius: radius.md,
 		paddingHorizontal: spacing.xl,
 		alignItems: 'center',
 		justifyContent: 'center',
-		...shadows.sm,
 	},
 	primaryButtonPressed: {
-		backgroundColor: colors.primary.pressed,
+		backgroundColor: colors.action.pressed,
 	},
 	primaryText: {
-		color: colors.text.inverse,
+		color: colors.action.onAction,
 		fontSize: typography.base,
 		fontWeight: '700',
 	},

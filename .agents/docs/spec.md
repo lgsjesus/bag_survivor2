@@ -26,11 +26,13 @@ O sistema deve trabalhar inicialmente com duas categorias fixas:
 
 ### 3.2 Tela Inicial
 Comportamentos esperados:
-- Exibir resumo da mochila (total de itens, vencendo em breve, vencidos).
+- Duas abas: **Início** (painel) e **Mochila** (lista).
+- No Início, exibir o percentual de preparo, o resumo (total de itens, vencendo em breve, vencidos) e os itens que precisam de atenção.
+- Percentual de preparo: cada uma das cinco categorias vale 20%, multiplicados pela parte dos itens dela que não venceu. Itens vencidos e categorias vazias não somam nada. Arredondar para baixo.
 - Se não houver itens cadastrados, mostrar estado vazio com CTA:
 	- "Você ainda não cadastrou itens. Cadastre agora para montar sua mochila."
-- Botão primário: **Cadastrar Item**.
-- Exibir lista dos itens já cadastrados quando existir conteúdo.
+- Botão primário: **Adicionar Item**.
+- Na Mochila, exibir a lista dos itens com busca por nome e filtros por categoria e por atenção (vencidos ou vencendo).
 
 ### 3.3 Cadastro de Item
 Campos obrigatórios:
@@ -68,11 +70,14 @@ Regras mínimas:
 - Verificação diária (ex.: 09:00 local).
 - Considerar **próximo ao vencimento** quando faltar até **7 dias** (contados em dias de calendário). O mesmo prazo vale para o resumo, o filtro da tela inicial e o badge do card.
 - Notificar também itens **já vencidos**.
+- Agendar no sistema um aviso às 09:00 do dia em que o item entra no prazo de 7 dias e outro no dia seguinte à validade, para que cheguem com o app fechado.
+- Refazer a agenda ao abrir o app e ao salvar, editar ou excluir itens.
+- Não repetir, na verificação em segundo plano, o aviso já agendado para o dia.
 - Mensagem sugerida:
 	- "Alguns itens da sua mochila estão próximos do vencimento. Verifique e substitua se necessário."
 
 Boas práticas de notificação:
-- Solicitar permissão de notificação no onboarding/primeiro uso da funcionalidade.
+- Solicitar permissão de notificação ao salvar um item com validade.
 - Se permissão negada, exibir orientação para ativar nas configurações do sistema.
 
 ## 4) Regras de Negócio
